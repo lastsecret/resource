@@ -1,0 +1,113 @@
+{
+  "test_double_only": true,
+  "actual_maven_openrewrite_runtime": "NOT_RUN",
+  "steps": [
+    {
+      "command": "capture",
+      "exit": 0,
+      "expected": 0
+    },
+    {
+      "command": "plan",
+      "exit": 0,
+      "expected": 0
+    },
+    {
+      "command": "scan",
+      "exit": 0,
+      "expected": 0
+    },
+    {
+      "command": "freeze-tests",
+      "exit": 0,
+      "expected": 0
+    },
+    {
+      "command": "verify",
+      "exit": 0,
+      "expected": 0
+    },
+    {
+      "command": "effective-java",
+      "exit": 0,
+      "expected": 0
+    },
+    {
+      "command": "dry-run",
+      "exit": 0,
+      "expected": 0
+    },
+    {
+      "command": "apply",
+      "exit": 0,
+      "expected": 0
+    },
+    {
+      "command": "dry-run",
+      "exit": 0,
+      "expected": 0
+    },
+    {
+      "command": "apply",
+      "exit": 0,
+      "expected": 0
+    },
+    {
+      "command": "capture",
+      "exit": 0,
+      "expected": 0
+    },
+    {
+      "command": "scan",
+      "exit": 0,
+      "expected": 0
+    },
+    {
+      "command": "verify",
+      "exit": 0,
+      "expected": 0
+    },
+    {
+      "command": "effective-java",
+      "exit": 0,
+      "expected": 0
+    },
+    {
+      "command": "response-template",
+      "exit": 0,
+      "expected": 0
+    },
+    {
+      "command": "submit",
+      "exit": 0,
+      "expected": 0
+    },
+    {
+      "command": "review",
+      "exit": 3,
+      "expected": 3
+    },
+    {
+      "command": "report",
+      "exit": 2,
+      "expected": 2
+    },
+    {
+      "command": "submit",
+      "exit": 0,
+      "expected": 0
+    },
+    {
+      "command": "review",
+      "exit": 0,
+      "expected": 0
+    },
+    {
+      "command": "report",
+      "exit": 0,
+      "expected": 0
+    }
+  ],
+  "synthetic_gate": "PASS_SCOPED",
+  "synthetic_task_count": 108
+}

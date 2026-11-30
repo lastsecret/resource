@@ -1,3 +1,11 @@
+# Enterprise Modernization v0.14.1 — Jackson Precision Fix
+
+**v0.14.1 patch release:** rule-local single-feature solutions, separate approval for broad Jackson 2 compatibility, and expanded behavior tests. See [V0141-CHANGELOG.md](V0141-CHANGELOG.md). Internal folder and session schema remain v0.14 for compatibility; use a fresh session to validate the new tests.
+
+**Start here: [V014-WORKFLOW.md](V014-WORKFLOW.md).** The actual migration CLI is `tools/modernize.py`. The previous scanner-only resolver is retained as an independently regression-tested subsystem; historical documentation below is not the v0.14 main workflow.
+
+---
+
 # Enterprise Modernization v0.13 — Hybrid Decision Routing
 
 100 knowledge rules and 135 unexecuted migration acceptance cases preserved. Read [HYBRID-WORKFLOW.md](HYBRID-WORKFLOW.md) first. The recommended entry point remains `tools/resolve_evidence.py`. New `decision-routing.json` / `agent-queue.json` route rule/module tasks; `tools/agent_batch.py` prepares bounded local batches; `tools/evidence_store.py` validates and stores proposals pending independent review. No automatic edit, no release approval. `tools/run_jackson_fixture.py` provides approved synthetic fixture execution; `tools/benchmark.py` scores manually executed A/B/C comparisons. Actual official plugin and runtime tests remain NOT_RUN. Historical notes below are retained for reference; this version takes precedence.

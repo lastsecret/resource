@@ -53,7 +53,7 @@ This file is **normative** and overrides older handbook/reference statements whe
 2. Resolve **each actual Mapper instance and consumer**, including `new ObjectMapper(...)`, `new JsonMapper(...)` (where supported), `JsonMapper.builder().build()`, factories, custom beans, serializers, and any Jackson 2/3 coexistence.
 3. `spring.jackson.*` affects Spring auto-configured or properly integrated mappers; **do not** assume it configures manually instantiated instances. Resolve source/target effective feature values per mapper and profile.
 4. For null→primitive test explicit JSON null separately from missing field and boxed `Integer`. For property sorting distinguish POJO properties, Map entries, and `@JsonPropertyOrder`. Unsorted Jackson 2 POJO properties are **not guaranteed** to follow declaration order.
-5. `spring.jackson.use-jackson2-defaults=true` is a possible Spring-managed compatibility aid, not a default or universal fix; do not unconditionally add it. Propose the smallest change and seek approval.
+5. `spring.jackson.use-jackson2-defaults=true` and `configureForJackson2()` are broad compatibility exceptions, forbidden as ordinary single-feature fixes. Use rule-local precise solutions; separate operator approval with a reason and exact patch/target fingerprint is required. Preserve other features and prove the actual source behavior with retained tests.
 6. Both source and target behavior must be proven, or the finding stays `REVIEW_REQUIRED`. No automatic patch; all new cases are `NOT_RUN`.
 
 Full decision model: `JACKSON-EFFECTIVE-CONFIG.md`.

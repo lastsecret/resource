@@ -79,18 +79,61 @@ rules:
   - NO_CHANGE_IF_SOURCE_AND_TARGET_ALREADY_MATCH
   - PROPOSE_BOOT_JACKSON_PROPERTY_CHANGE_FOR_AUTOCONFIGURED_MAPPER_ONLY_IF_PROVEN_NEEDED
   - PROPOSE_SCOPED_MAPPER_BUILDER_CHANGE_FOR_MANUAL_MAPPER_ONLY_IF_PROVEN_NEEDED
+  - PROPOSE_SCOPED_OBJECT_READER_CHANGE_IF_ONLY_ONE_PATH_REQUIRES_IT
   - MANUAL_REVIEW_WHEN_MAPPER_PROVENANCE_OR_EFFECTIVE_VALUE_IS_UNKNOWN
+  remediation:
+    strategy: MINIMAL_SCOPED_CHANGE
+    prerequisite: Resolve source and target effective behavior for the actual mapper/reader; if already equal, do not change.
+    feature: FAIL_ON_NULL_FOR_PRIMITIVES
+    target_value: SOURCE_EFFECTIVE_VALUE
+    examples_apply_only_when_source_is_lenient_and_target_is_strict: true
+    solutions:
+    - id: SPRING_MANAGED_MAPPER
+      condition: All affected paths use the Boot-configured mapper and share the proven source behavior.
+      properties:
+        spring.jackson.deserialization.fail-on-null-for-primitives: false
+    - id: MANUAL_MAPPER
+      condition: Actual manually constructed Jackson 3 mapper requires the source lenient behavior; retain all other builder options.
+      java: |
+        JsonMapper.builder()
+            .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+            .build();
+    - id: SCOPED_READER
+      condition: Only a particular deserialization path needs the source lenient behavior.
+      java: |
+        mapper.readerFor(Target.class)
+            .without(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+            .readValue(json);
+    - id: SOURCE_STRICT_TARGET_LENIENT
+      condition: Proven source strict behavior is lost; restore true using the corresponding property, builder enable or reader with.
+      properties:
+        spring.jackson.deserialization.fail-on-null-for-primitives: true
+    prohibited_unless_explicitly_approved:
+    - spring.jackson.use-jackson2-defaults=true
+    - configureForJackson2()
+    preserve_other_features: true
+    approval_policy: Separate operator approval for broad compatibility; normal patch or task approval is insufficient.
+    verification:
+      baseline_execution: REQUIRED
+      target_execution: REQUIRED
+      retain_test: true
+      compare_non_target_features: true
   verification:
     required:
     - JSON_EXPLICIT_NULL_TO_INT_EXPECTED_0_OR_ERROR
     - JSON_EXPLICIT_NULL_TO_BOOLEAN_EXPECTED_FALSE_OR_ERROR
     - JSON_OMITTED_FIELD_VS_EXPLICIT_NULL_SEPARATE
     - JSON_WRAPPER_INTEGER_VS_PRIMITIVE_SEPARATE
+    - JSON_CREATOR_PRIMITIVE_EXPLICIT_NULL_AND_MISSING_SEPARATE_IF_USED
+    - JSON_RECORD_PRIMITIVE_EXPLICIT_NULL_AND_MISSING_SEPARATE_IF_USED
+    - NON_TARGET_FEATURES_UNCHANGED_BY_NULL_FIX
     - PER_MAPPER_AND_PER_PROFILE_BASELINE
     - SPRING_MAPPER_VS_MANUAL_MAPPER_INTEGRATION
     pass_criteria: TARGET_MATCHES_EFFECTIVE_SOURCE_BEHAVIOR_OR_HUMAN_APPROVED_CHANGE; NO_GLOBAL_PATCH_WITHOUT_PROVEN_SCOPE
   prohibited:
   - UNCONDITIONAL_PATCH
+  - BROAD_JACKSON2_COMPATIBILITY_WITHOUT_SEPARATE_APPROVAL
+  - CHANGE_UNRELATED_FEATURES_TO_FIX_NULL
   - APPLICATION_PROPERTIES_ONLY_ASSESSMENT
   - ASSUME_MANUAL_NEW_INHERITS_SPRING_PROPERTIES
   - ASSUME_MAPPER_ONLY_USED_IN_MVC

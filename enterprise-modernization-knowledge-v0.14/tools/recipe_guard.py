@@ -37,6 +37,7 @@ def review(diff):
             in_hunk=True;continue
         if in_hunk and line.startswith(('+','-')):
             changed+=1
+            if line.startswith('+') and re.search(r'use[._-]?jackson2[._-]?defaults|configureForJackson2\s*\(',line,re.I):add('BROAD_JACKSON_COMPATIBILITY_CANDIDATE',current,no)
             if re.search(r'java\.version|maven\.compiler\.(?:release|source|target)|JavaLanguageVersion|sourceCompatibility|targetCompatibility|JAVA_HOME|jdk[-_: ]?\d+|eclipse-temurin|java-version|<release>\d+',line,re.I):add('JAVA_VERSION_CHANGE',current,no)
             if re.search(r'permitAll|denyAll|csrf|securityMatcher|authorizeHttpRequests|hasRole|hasAuthority',line,re.I):add('AUTHORIZATION_CHANGE',current,no)
             if re.search(r'(?i)hikaricp|ojdbc|jackson|hibernate|spring-boot-dependencies|<version>|\bimplementation\b',line):add('DEPENDENCY_REVIEW',current,no)

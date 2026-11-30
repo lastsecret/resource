@@ -13,3 +13,5 @@ This standalone skill is an adapter, not an official modernization-plugin hook. 
 5. Return the response to the operator. They run `tools/evidence_store.py` to validate it and append a new local ledger. An accepted response is a proposal pending human/evidence review, not closure or migration approval. Continue with `agent_batch.py --ledger <previous ledger>` to avoid repeating answered tasks. For changed source/target or rule data, rescan and create a new ledger. Only an explicitly approved existing Uplift workflow may apply patches; use Recipe Guard and run regression verification before release.
 
 Do not upload the local ledger or batch without separate authorization; analysis notes and paths may be sensitive. Share only the allowlisted summary report. Actual Claude Code plugin installation and lifecycle integration are not validated by this package.
+
+For Jackson rules read `JACKSON-EFFECTIVE-CONFIG.md`, `EVIDENCE-POLICY.md` and the rule-local `remediation`. Prefer the precise feature fix; broad Jackson 2 compatibility requires separate operator approval.

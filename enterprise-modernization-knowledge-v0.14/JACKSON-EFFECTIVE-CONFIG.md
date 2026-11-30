@@ -59,31 +59,34 @@ status: REVIEW_REQUIRED
 
 ## 4. Conditional Spring Boot property candidates — NOT mandatory
 
-```properties
-# Candidate ONLY if proven necessary for Spring-managed Jackson 3 JsonMapper:
-spring.jackson.deserialization.fail-on-null-for-primitives=false
-spring.jackson.mapper.sort-properties-alphabetically=false
+Each feature is independent. Use the exact rule-local `remediation` in `JCK3-NULL-PRIMITIVES-001`. The examples below are for proven source lenient / target strict behavior only. Preserve a strict source, and do not change a path already compatible.
 
-# Alternative broad compatibility aid ONLY after reviewing side effects:
-# spring.jackson.use-jackson2-defaults=true
+```properties
+spring.jackson.deserialization.fail-on-null-for-primitives=false
 ```
 
-These properties do **not** automatically configure manually instantiated `JsonMapper.builder().build()` or `new ObjectMapper()` instances. Do not add global settings if only a single helper mapper requires legacy behavior.
-
-For a Jackson 3 manually built `JsonMapper`, an example of the intended local change (subject to project-specific compilation / tests) is:
+This applies to the Spring Boot-configured mapper, not manually instantiated mappers. For a manual Jackson 3 mapper, preserve existing builder options and change only the relevant feature:
 
 ```java
 import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 JsonMapper mapper = JsonMapper.builder()
     .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
-    .disable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
     .build();
 ```
 
-Do not blindly apply both changes: either, both or neither may be needed depending on that mapper's source effective behavior. For security, decide whether intentionally stricter target behavior should be accepted instead of preserving legacy compatibility.
+If only one reader path needs the change:
+
+```java
+mapper.readerFor(Target.class)
+    .without(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+    .readValue(json);
+```
+
+For a proven independent sorting gap use `spring.jackson.mapper.sort-properties-alphabetically=false` or the relevant mapper builder feature; do not bundle it into a null fix. Broad `spring.jackson.use-jackson2-defaults=true` and `configureForJackson2()` are exception-only, requiring explicit separate operator approval and review of all affected features. Neither is a downgrade of the Jackson library. Do not substitute a broad flag to satisfy regression tests.
+
+Test explicit null and missing values separately, primitive and boxed types, and creator/record inputs if used. Compare non-target features around the isolated null fix (e.g. property ordering, unknown-property behavior), distinguishing independent approved migration changes. Retain baseline/target tests. See [Jackson 3 migration guide](https://github.com/FasterXML/jackson/blob/main/jackson3/MIGRATING_TO_JACKSON_3.md) and [Spring Boot auto-configuration tests](https://github.com/spring-projects/spring-boot/blob/main/module/spring-boot-jackson/src/test/java/org/springframework/boot/jackson/autoconfigure/JacksonAutoConfigurationTests.java). These are upstream evidence, not a local runtime result.
 
 ## 5. Extra sorting notes
 
