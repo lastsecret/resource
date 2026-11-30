@@ -1,15 +1,18 @@
 """Integration-focused offline tests. No external Maven repositories or services."""
 from __future__ import annotations
 import base64
+from io import BytesIO
 import json
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 import subprocess
 import sys
 import threading
+from urllib.response import addinfourl
 
 import pytest
 from japi.cases import generate,quality_summary,validate_case
+from japi.cli import main
 from japi.common import JapiError
 from japi.diff import compare,validate_policy,path_matches
 from japi.discover import catalog_from_openapi
@@ -154,6 +157,54 @@ def test_coverage_xml(tmp_path):
     summary=summarize(xml)
     assert summary['counters']['BRANCH']['pct']==50.0
     assert summary['uncovered_lines'][0]['line']==12
+
+
+def test_execute_cli_headers_file(tmp_path, monkeypatch):
+    case = generate(catalog_from_openapi(SPEC))[0]
+    case['request']['headers'].update({'X-Tenant': 'case', 'X-Trace': 'case'})
+    cases = tmp_path / 'cases.jsonl'
+    cases.write_text(json.dumps(case) + '\n')
+    headers = tmp_path / 'headers.json'
+    headers.write_text(json.dumps({'x-tenant': 'file', 'X-TRACE': 'file',
+                                   'Authorization': 'env:JAPI_TEST_AUTH'}))
+    monkeypatch.setenv('JAPI_TEST_AUTH', 'Bearer test-token')
+    output = tmp_path / 'run'
+    monkeypatch.setattr(sys, 'argv', ['japi', 'execute', '--cases', str(cases),
+        '--base-url', 'http://127.0.0.1:8080', '--headers-file', str(headers),
+        '--header', 'x-Trace=flag', '--output', str(output)])
+
+    def open_request(request, timeout):
+        assert request.get_header('X-tenant') == 'file'
+        assert request.get_header('X-trace') == 'flag'
+        assert request.get_header('Authorization') == 'Bearer test-token'
+        assert request.get_header('Accept') == 'application/json'
+        return addinfourl(BytesIO(b'{}'), {'Content-Type': 'application/json'}, request.full_url, 200)
+
+    monkeypatch.setattr('japi.http_run.OPENER.open', open_request)
+    assert main() == 0
+    results = (output / 'results.jsonl').read_text()
+    assert json.loads(results)['status'] == 200
+    assert 'test-token' not in results
+
+
+@pytest.mark.parametrize(('content', 'error'), [
+    ('{', 'valid UTF-8 JSON'),
+    ('[]', 'JSON object with string values'),
+    ('{"X-Tenant": 123}', 'JSON object with string values'),
+    ('{"X-Tenant": "secret\\nvalue"}', 'Invalid character in value'),
+])
+def test_execute_cli_rejects_invalid_headers_file(tmp_path, monkeypatch, capsys, content, error):
+    cases = tmp_path / 'cases.jsonl'
+    cases.touch()
+    headers = tmp_path / 'headers.json'
+    headers.write_text(content)
+    monkeypatch.setattr(sys, 'argv', ['japi', 'execute', '--cases', str(cases),
+        '--base-url', 'http://127.0.0.1:8080', '--headers-file', str(headers),
+        '--output', str(tmp_path / 'run')])
+    assert main() == 2
+    message = json.loads(capsys.readouterr().err)['error']
+    assert error in message
+    assert 'secret' not in message
 
 
 def test_cli_independent_stages(tmp_path):

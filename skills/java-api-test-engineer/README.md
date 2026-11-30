@@ -89,6 +89,22 @@ japi execute --cases out/cases/cases.jsonl --base-url https://test.example.org \
   --allow-remote --allow-mutation --header 'Authorization=env:JAPI_TOKEN'
 ```
 
+用 `--headers-file headers.json` 為整批請求設定共用 Header。檔案使用 JSON 物件，值為字串。`env:變數名稱` 會在執行時讀取環境變數中的完整值（例如 `Bearer <token>`）。
+
+```json
+{
+  "X-Tenant": "test-team",
+  "Authorization": "env:JAPI_TOKEN"
+}
+```
+
+```bash
+japi execute --cases out/cases/cases.jsonl \
+  --base-url http://127.0.0.1:8080 --headers-file headers.json
+```
+
+同名 Header 不分大小寫。優先順序從高到低依序為 `--header`、`--headers-file`、測例的 `request.headers`。
+
 輸出：`results.jsonl`、`summary.json`。不跟隨 HTTP Redirect；預設回應 Body 上限 2MB，截斷或連線失敗不會當作成功比較。HTTP 錯誤（例如 404）仍保存回應內容。原始回應以 Base64 儲存供重播，**可能含敏感資料，需妥善保護輸出資料夾**。Auth Header 不會寫入結果檔。預設只連線 localhost；遠端目標需 `--allow-remote`。**GET 也可能有業務副作用，請僅對允許測試的環境執行。**
 
 ### 本機自動啟動與 JaCoCo
@@ -152,9 +168,46 @@ japi explore --openapi ./openapi.json --base-url http://127.0.0.1:8080 \
   --max-time 30 --max-failures 10 --output out/exploration
 ```
 
-輸出 Schemathesis 原生的 JUnit、HAR 等報表；**探索模式的隨機請求不會自動納入 A/B 固定測例庫**。非 GET 方法需 `--allow-mutation`；工具不會自行安裝 Schemathesis。
+`explore` 保留 JUnit 與 HAR 報表，並依 HAR 順序將可重播請求寫入 `out/exploration/cases.jsonl`。匯出保留 URL query 的編碼與 request body 的原始位元組。`summary.json` 記錄匯出數、略過原因與 Schemathesis exit code。Schemathesis 回報測試失敗時，仍會匯出已寫入 HAR 的請求。
 
-## 7. Agent 進階測例（選配）
+```bash
+japi execute --cases out/exploration/cases.jsonl \
+  --base-url http://127.0.0.1:8080 --output out/exploration-replay
+```
+
+這些測例標為低信心。`observed_status` 記錄當次回應碼，`expected_status` 需按測試目的另行設定。認證、Cookie 與被遮蔽的 Header 會省略，重播時可透過 `--headers-file` 補上。帶有遮蔽參數值的 URL 或落在指定 base URL 範圍外的請求會略過。非 GET 探索需 `--allow-mutation`，重播寫入請求時也要加上該選項。Schemathesis 需另行安裝。
+
+## 7. Agent 探索（選配）
+
+用 `explore --mode agent` 列出要調查的 endpoint。可重複指定 `--endpoint` 選擇多個，省略時使用目錄內全部 endpoint。
+
+```bash
+japi explore --mode agent --project /path/to/java-service \
+  --catalog out/discovery/endpoints.json --endpoint 'GET /api/users/{id}' \
+  --output out/agent-exploration
+```
+
+操作中的 Agent 讀取 `agent-tasks.json`，自行運用可用的能力找出有機會回傳資料的參數組合。宿主可把不同任務分派給多個 subagent 同時調查。各任務用 `task_id` 對應，並各自寫到指定的 `result_file`。
+
+```json
+{
+  "task_id": "<使用任務檔指定的 task_id>",
+  "status": "found",
+  "candidates": [
+    {
+      "path": {"id": 101},
+      "query": {},
+      "evidence": "測試 fixture 內的現有使用者 ID"
+    }
+  ]
+}
+```
+
+候選也可提供 `headers`、JSON `body` 和 `expected_status`，例如 `[200]`。有路徑參數時需提供完整的 `path` 值。查無可用資料時回傳 `no_values`，調查失敗時回傳 `error`，兩者都附 `reason`。
+
+使用相同命令收件。`agent-status.json` 逐一記錄 `pending`、`found`、`no_values`、`error` 或 `invalid`。有效候選會先匯出到 `cases.jsonl`，可直接交給 `japi execute --cases`。等待中的任務可在回覆後再次收件。此模式的 exit code `0` 表示任務或收件檔已產生，各 endpoint 的調查結果以狀態檔為準。
+
+### 依覆蓋率匯出程式碼片段
 
 ```bash
 japi enrich --project /path/to/java-service \
@@ -173,4 +226,4 @@ japi enrich --project /path/to/java-service \
 
 ## 9. 已知限制與開發狀態
 
-核心 CLI 功能已實作並有自動化測試；仍不包含：每 Endpoint/每 Case 隔離 JaCoCo、完整 Java symbol/type resolution、Spring 動態路由完整解析、Schemathesis HAR 自動轉成凍結測例、資料庫 Fixture 生命周期管理、Schema breaking-change（oasdiff）整合，以及 Agent 自動產生測例。這些屬於後續版本，不應視為已完成能力。JaCoCo 真實 JAR 啟動整合需使用者在本機 Spring Boot 專案進行驗收。
+核心 CLI 功能已實作並有自動化測試；仍不包含：每 Endpoint/每 Case 隔離 JaCoCo、完整 Java symbol/type resolution、Spring 動態路由完整解析、資料庫 Fixture 生命周期管理，以及 Schema breaking-change（oasdiff）整合。這些屬於後續版本，不應視為已完成能力。JaCoCo 真實 JAR 啟動整合需使用者在本機 Spring Boot 專案進行驗收。

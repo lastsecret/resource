@@ -21,6 +21,7 @@ from .coverage import dump, report, summarize
 from .enrich import context_bundle
 from .html_report import render_diff
 from .explore import explore
+from .agent_explore import explore_with_agents
 
 
 def main_parser():
@@ -41,6 +42,7 @@ def main_parser():
     p.add_argument('--cases',required=True);p.add_argument('--base-url',required=True)
     p.add_argument('--allow-remote',action='store_true');p.add_argument('--allow-mutation',action='store_true')
     p.add_argument('--block-low-confidence',action='store_true');p.add_argument('--header',action='append')
+    p.add_argument('--headers-file',help='JSON object of shared request headers, overridden by --header')
     p.add_argument('--timeout',type=float,default=10);p.add_argument('--max-body-bytes',type=int,default=2000000)
     p.add_argument('--launch-jar',help='Explicitly launch a local Java JAR (not a shell command)')
     p.add_argument('--app-arg',action='append',default=[])
@@ -69,11 +71,15 @@ def main_parser():
     c.add_argument('--output',default='out/coverage')
     c=cov.add_parser('summarize',help='Summarize existing JaCoCo XML (no JAR required)')
     c.add_argument('--xml',required=True);c.add_argument('--output',default='out/coverage')
-    p=sub.add_parser('explore',help='Optional Schemathesis exploration (GET only by default)')
-    p.add_argument('--openapi',required=True);p.add_argument('--base-url',required=True)
+    p=sub.add_parser('explore',help='Explore endpoints with Schemathesis or a host agent')
+    p.add_argument('--mode',choices=['schemathesis','agent'],default='schemathesis')
+    p.add_argument('--openapi');p.add_argument('--base-url')
+    p.add_argument('--project',help='Source project for agent exploration')
+    p.add_argument('--catalog',help='Endpoint catalog for agent exploration')
+    p.add_argument('--endpoint',action='append',help='Endpoint ID to investigate (repeatable, default: all)')
     p.add_argument('--allow-remote',action='store_true');p.add_argument('--allow-mutation',action='store_true')
     p.add_argument('--max-time',type=int,default=30);p.add_argument('--max-failures',type=int,default=10)
-    p.add_argument('--output',default='out/exploration')
+    p.add_argument('--output',help='Output directory (default: out/exploration or out/agent-exploration)')
     p=sub.add_parser('enrich',help='Create bounded source context for explicit external agent review')
     p.add_argument('--project',required=True);p.add_argument('--catalog',required=True);p.add_argument('--coverage-xml')
     p.add_argument('--max-sources',type=int,default=12);p.add_argument('--output',default='out/enrich')
@@ -155,7 +161,8 @@ def command(args):
         output_summary(out,summary)
         return 0
     if args.command=='execute':
-        cases=load_jsonl(args.cases);headers=parse_headers(args.header)
+        cases=load_jsonl(args.cases)
+        headers=parse_headers(args.header, args.headers_file)
         process=log=None
         try:
             if args.launch_jar:process,log=launch_java(args,out)
@@ -190,10 +197,20 @@ def command(args):
         output_summary(out,diffs['summary'])
         return 3 if diffs['summary']['different'] or diffs['summary']['inconclusive'] else 0
     if args.command=='explore':
+        if args.mode == 'agent':
+            if not args.project or not args.catalog:
+                raise JapiError('Agent exploration requires --project and --catalog')
+            out = Path(args.output or 'out/agent-exploration')
+            result = explore_with_agents(args.project, load_document(args.catalog), out, args.endpoint or ())
+            output_summary(out, result)
+            return 0
+        if not args.openapi or not args.base_url:
+            raise JapiError('Schemathesis exploration requires --openapi and --base-url')
         if args.max_time<1 or args.max_failures<1:raise JapiError('max-time and max-failures must be positive')
-        result=explore(args.openapi,args.base_url,args.output,args.allow_remote,args.allow_mutation,args.max_time,args.max_failures)
+        out = Path(args.output or 'out/exploration')
+        result=explore(args.openapi,args.base_url,out,args.allow_remote,args.allow_mutation,args.max_time,args.max_failures)
         output_summary(out,result)
-        return 4 if result['exit_code'] else 0
+        return 4 if result['exit_code'] or result['cases_export_status'] != 'exported' else 0
     if args.command=='coverage':
         if args.coverage_action=='dump':
             dump(args.jacoco_cli,args.exec,args.port,args.reset)

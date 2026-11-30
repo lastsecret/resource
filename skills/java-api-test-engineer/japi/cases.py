@@ -90,7 +90,8 @@ def validate_case(case):
     warnings=list(case.get('quality_warnings',[]))
     intentional=case.get('intentional_special_values',[])
     request=case.get('request',{})
-    if request.get('body_present',False):warnings.extend(special_values(request.get('body'),'/request/body',intentional))
+    if request.get('body_present',False) and 'body_b64' not in request:
+        warnings.extend(special_values(request.get('body'),'/request/body',intentional))
     for i,p in enumerate(request.get('query',[])):
         warnings.extend(special_values(p.get('value'),f'/request/query/{i}/value',intentional))
     unique={};

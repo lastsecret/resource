@@ -28,11 +28,17 @@ Replay one frozen case set against two URLs with `japi compare --cases ... --a-u
 
 ## Agent step (explicit opt-in only)
 
-For costly source reasoning run `japi enrich --project ... --catalog ... [--coverage-xml ...]`. Read the bounded `context-bundle.json` and delegate only its selected source excerpts to a coding agent. Agent suggestions are *candidate cases* requiring human approval, not automatic changes to frozen cases.
+When asked to find parameters likely to return data, run `japi explore --mode agent --project ... --catalog ...`. Pass `--endpoint 'METHOD /path'` for each selected endpoint.
+
+1. Read `agent-tasks.json`. When the host supports delegation, dispatch independent tasks in parallel within its concurrency limit. Otherwise investigate with your available tools. For each task include the project, endpoint, task ID, and assigned result file.
+2. Follow the manifest instructions. Write each complete reply to its assigned file, using the format in `README.md`.
+3. Run the same command to collect replies. Report pending or invalid tasks from `agent-status.json` and link the exported `cases.jsonl`.
+
+For coverage-guided source excerpts, run `japi enrich --project ... --catalog ... --coverage-xml ...` and read `context-bundle.json`.
 
 ## Optional Schemathesis
 
-`japi explore --openapi ... --base-url ...` uses an independently installed Schemathesis CLI and defaults to GET only. Exploration results are not stable A/B replay cases until separately reviewed and frozen.
+`japi explore --openapi ... --base-url ...` uses a separately installed Schemathesis CLI, defaults to GET, and exports captured requests as low-confidence `cases.jsonl`. Before replay, review skip counts in `summary.json`, required headers, and any expected statuses. See `README.md` for the replay command.
 
 ## Reports and limitations
 

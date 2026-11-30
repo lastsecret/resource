@@ -6,6 +6,8 @@ from .cases import validate_case
 import hashlib
 import json
 import os
+from pathlib import Path
+import re
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
@@ -20,20 +22,32 @@ OPENER = build_opener(ProxyHandler({}), HTTPHandler(), HTTPSHandler(), NoRedirec
 SENSITIVE={'authorization','proxy-authorization','cookie','set-cookie','x-api-key'}
 
 
-def parse_headers(headers):
-    out={}
+def parse_headers(headers, headers_file=None):
+    values = {}
+    if headers_file is not None:
+        try:
+            document = json.loads(Path(headers_file).read_text(encoding='utf-8'))
+        except ValueError as exc:
+            raise JapiError('--headers-file must contain valid UTF-8 JSON') from exc
+        if not isinstance(document, dict) or not all(isinstance(value, str) for value in document.values()):
+            raise JapiError('--headers-file must contain a JSON object with string values')
+        values.update((name.lower(), value) for name, value in document.items())
     for assignment in headers or []:
         if '=' not in assignment:raise JapiError('Header must use NAME=value or NAME=env:VAR')
         name,value=assignment.split('=',1)
-        if not name or any(x in name for x in '\r\n:'):
+        values[name.lower()] = value
+
+    for name, value in values.items():
+        if not re.fullmatch(r"[!#$%&'*+.^_`|~0-9a-z-]+", name):
             raise JapiError('Invalid header name')
         if value.startswith('env:'):
             env=value[4:]
             if env not in os.environ:raise JapiError(f'Missing environment variable: {env}')
             value=os.environ[env]
-        if '\r' in value or '\n' in value:raise JapiError('Newlines are prohibited in header values')
-        out[name]=value
-    return out
+        if re.search(r'[\x00-\x08\x0a-\x1f\x7f]', value) or any(ord(char) > 255 for char in value):
+            raise JapiError(f'Invalid character in value for header {name}')
+        values[name] = value
+    return values
 
 
 def redact_headers(headers):
@@ -52,12 +66,17 @@ def request_one(case, base_url, extra_headers=None, timeout=10, max_bytes=2_000_
         if isinstance(v,list):query.extend((item['name'],x) for x in v)
         else:query.append((item['name'],v))
     url=base_url.rstrip('/')+path
-    if query:url+=('?' if '?' not in url else '&')+urlencode(query,doseq=True)
-    headers={**req.get('headers',{}),**(extra_headers or {})}
+    query_string = req.get('raw_query', urlencode(query, doseq=True))
+    if query_string:url+=('?' if '?' not in url else '&')+query_string
+    headers = {name.lower(): value for name, value in req.get('headers', {}).items()}
+    headers.update((name.lower(), value) for name, value in (extra_headers or {}).items())
     payload=None
     if req.get('body_present',False):
-        payload=json.dumps(req.get('body'),ensure_ascii=False,separators=(',',':')).encode('utf-8')
-        headers.setdefault('Content-Type','application/json')
+        if 'body_b64' in req:
+            payload = base64.b64decode(req['body_b64'], validate=True)
+        else:
+            payload=json.dumps(req.get('body'),ensure_ascii=False,separators=(',',':')).encode('utf-8')
+            headers.setdefault('content-type','application/json')
     request=Request(url,data=payload,headers=headers,method=method)
     start=time.perf_counter()
     result={'case_id':case.get('case_id'),'endpoint_id':case.get('endpoint_id'),
