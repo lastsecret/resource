@@ -12,7 +12,8 @@ Version 0.1.0. Script-first, static-first, no implicit LLM/tool execution.
 | execute | Frozen cases, HTTP base URL, optional Java JAR | results.jsonl; optional jacoco.exec | urllib replay, optional JVM launcher |
 | coverage | JaCoCo CLI/JAR/XML and classes | XML/HTML/coverage-summary.json | JaCoCo CLI wrapper and XML parser |
 | compare | Results A/B or frozen cases and URLs | diff.json, diff.html | Type-aware recursive matching |
-| explore | OpenAPI contract and server URL | Schemathesis reports and `cases.jsonl` | Child process and HAR conversion |
+| explore --mode schema | Endpoint catalog and optional fixtures | `cases.jsonl` and case quality | Shared deterministic generator |
+| explore --mode schemathesis | OpenAPI contract and server URL | Schemathesis reports and `cases.jsonl` | Child process and HAR conversion |
 | explore --mode agent | Source project, endpoint catalog and agent replies | Task manifest, reply status and `cases.jsonl` | Host agent dispatch, per-task JSON replies and deterministic case export |
 | enrich | Java source/catalog/coverage | context-bundle.json | Bounded source extraction for an external agent |
 

@@ -6,9 +6,19 @@ import xml.etree.ElementTree as ET
 from .common import JapiError
 
 
+def require_jacoco_jar(path, *, agent=False):
+    jar = Path(path).expanduser().resolve()
+    if jar.is_file():
+        return jar
+
+    name, artifact, classifier = ('Agent', 'agent', 'runtime') if agent else ('CLI', 'cli', 'nodeps')
+    raise JapiError(f'JaCoCo {name} JAR not found: {jar}. Pass an existing JAR with --jacoco-{artifact}, '
+                    f'or download it with `mvn dependency:get '
+                    f'-Dartifact=org.jacoco:org.jacoco.{artifact}:0.8.16:jar:{classifier} -Dtransitive=false`.')
+
+
 def run_jacoco(cli_jar, args, timeout=120):
-    jar=Path(cli_jar).resolve()
-    if not jar.is_file():raise JapiError(f'JaCoCo CLI JAR not found: {jar}')
+    jar = require_jacoco_jar(cli_jar)
     try:
         proc=subprocess.run(['java','-jar',str(jar),*map(str,args)],capture_output=True,text=True,timeout=timeout)
     except FileNotFoundError as e:

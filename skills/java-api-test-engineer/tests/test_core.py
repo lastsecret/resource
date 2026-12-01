@@ -159,6 +159,28 @@ def test_coverage_xml(tmp_path):
     assert summary['uncovered_lines'][0]['line']==12
 
 
+@pytest.mark.parametrize(('missing', 'classifier'), [('agent', 'runtime'), ('cli', 'nodeps')])
+def test_execute_reports_missing_jacoco_before_launch(tmp_path, monkeypatch, capsys, missing, classifier):
+    cases = tmp_path / 'cases.jsonl'
+    cases.touch()
+    app = tmp_path / 'app.jar'
+    app.touch()
+    jars = {name: tmp_path / f'{name}.jar' for name in ('agent', 'cli')}
+    for name, jar in jars.items():
+        if name != missing:
+            jar.touch()
+    output = tmp_path / 'run'
+    monkeypatch.setattr(sys, 'argv', ['japi', 'execute', '--cases', str(cases),
+        '--base-url', 'http://127.0.0.1:8080', '--launch-jar', str(app),
+        '--jacoco-agent', str(jars['agent']), '--jacoco-cli', str(jars['cli']), '--output', str(output)])
+
+    assert main() == 2
+    error = json.loads(capsys.readouterr().err)['error']
+    assert str(jars[missing].resolve()) in error
+    assert f'mvn dependency:get -Dartifact=org.jacoco:org.jacoco.{missing}:0.8.16:jar:{classifier}' in error
+    assert not output.exists()
+
+
 def test_execute_cli_headers_file(tmp_path, monkeypatch):
     case = generate(catalog_from_openapi(SPEC))[0]
     case['request']['headers'].update({'X-Tenant': 'case', 'X-Trace': 'case'})

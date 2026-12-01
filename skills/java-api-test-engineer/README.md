@@ -21,6 +21,24 @@ python -m pytest -q  # 開發者測試：需先安裝 pytest
 
 離線環境可直接 `python -m japi --help`，無需 pip 安裝。ZIP 不包含 Python、JDK、JaCoCo JAR 或 Schemathesis 執行檔。
 
+### 選用工具
+
+**Schemathesis 探索**需要在執行 `japi` 的同一個終端找到 `st` 或 `schemathesis`。先執行 `st --version` 或 `schemathesis --version`。如果找不到指令，先確認是否已有安裝的虛擬環境可啟用。需要安裝時，在 Python 3.11 以上的虛擬環境執行以下指令，再用同一個環境運行 `japi`。
+
+```bash
+python -m pip install schemathesis==4.34.4
+st --version
+```
+
+**JaCoCo** 本機啟動並收集覆蓋率需要 Agent JAR 和 CLI JAR。單獨執行 `coverage dump`、`coverage report` 只需要 CLI JAR。檢查要傳入的 JAR 路徑是否存在，並執行 `java -jar <CLI JAR 路徑> version`。已有 JaCoCo Agent 的 JVM 可沿用同版 CLI。以下用 0.8.16 示範 Maven 下載，只執行缺少的項目。
+
+```bash
+mvn dependency:get -Dartifact=org.jacoco:org.jacoco.agent:0.8.16:jar:runtime -Dtransitive=false
+mvn dependency:get -Dartifact=org.jacoco:org.jacoco.cli:0.8.16:jar:nodeps -Dtransitive=false
+```
+
+Maven 預設將檔案放在 `~/.m2/repository/org/jacoco/`，也可用 `-Dmaven.repo.local=<可寫目錄>` 指定位置。Agent 檔名為 `org.jacoco.agent-0.8.16-runtime.jar`，CLI 檔名為 `org.jacoco.cli-0.8.16-nodeps.jar`，兩者位於各自套件的 `0.8.16/` 子目錄。取得後將實際路徑交給 `--jacoco-agent` 與 `--jacoco-cli`。
+
 ## 2. Endpoint 探勘
 
 先做純靜態偵測，不啟動 Spring、Maven 或 Gradle：
@@ -42,7 +60,7 @@ japi discover --mode static-jdk --project /path/to/java-service --output out/dis
 japi discover --mode springdoc-runtime --docs-url http://127.0.0.1:8080/v3/api-docs --output out/discovery
 ```
 
-產物：`endpoints.json`（method/path/parameters/request/response schemas）、`discovery-decision.json`。OpenAPI 輸入支援 v3.0/v3.1 JSON、YAML（需 PyYAML）；會保留 `$ref`。Springdoc Runtime 不需要被測程式碼，但需已啟動的應用。
+產物包括 `endpoints.json`（method、path、parameters、request/response schemas）和 `discovery-decision.json`。`springdoc-runtime` 也會儲存原始規格到 `openapi.json`，可直接交給 Schemathesis。OpenAPI 輸入支援 v3.0/v3.1 JSON 和 YAML（需 PyYAML），並保留 `$ref`。Springdoc Runtime 需先啟動應用。
 
 **靜態分析限制：** JDK AST 能解析原始碼中的標準 Spring MVC Controller 與簡單 DTO，但沒有執行 Spring Bean 或完成 classpath symbol resolution。同一掃描範圍內的非泛型介面／父類別路由繼承已支援（包含方法與參數註解，Controller 自身註解優先）。泛型或外部依賴的父型別、record、Lombok、Jackson 客製轉換、複數路由、SpEL、WebFlux functional endpoints 可能有遺漏，系統會產生警示，不保證與實際 Runtime Schema 完全相同。
 
@@ -51,6 +69,9 @@ japi discover --mode springdoc-runtime --docs-url http://127.0.0.1:8080/v3/api-d
 ```bash
 # 預設僅 GET
 japi generate --catalog out/discovery/endpoints.json --output out/cases
+
+# schema 探索共用 generate 的參數、產物和案例信心度
+japi explore --mode schema --catalog out/discovery/endpoints.json --output out/cases
 
 # 明確允許其他 HTTP methods，並產生兩組變體
 japi generate --catalog out/discovery/endpoints.json \
@@ -107,6 +128,8 @@ japi execute --cases out/cases/cases.jsonl \
 
 輸出：`results.jsonl`、`summary.json`。不跟隨 HTTP Redirect；預設回應 Body 上限 2MB，截斷或連線失敗不會當作成功比較。HTTP 錯誤（例如 404）仍保存回應內容。原始回應以 Base64 儲存供重播，**可能含敏感資料，需妥善保護輸出資料夾**。Auth Header 不會寫入結果檔。預設只連線 localhost；遠端目標需 `--allow-remote`。**GET 也可能有業務副作用，請僅對允許測試的環境執行。**
 
+可重複指定 `--cases`，`execute` 會依參數順序逐檔重播。
+
 ### 本機自動啟動與 JaCoCo
 
 ```bash
@@ -161,10 +184,11 @@ japi compare --a-results out/run-a/results.jsonl \
 
 ## 6. 進階探索（選配）
 
-使用已有的 Schemathesis CLI（`st`）進行 GET 正向與 Fuzzing 探索：
+依[選用工具](#選用工具)確認 Schemathesis 可用。以下用 schema-valid 的 GET 請求進行功能測試。
 
 ```bash
-japi explore --openapi ./openapi.json --base-url http://127.0.0.1:8080 \
+japi explore --mode schemathesis --positive-only \
+  --openapi out/discovery/openapi.json --base-url http://127.0.0.1:8080 \
   --max-time 30 --max-failures 10 --output out/exploration
 ```
 
@@ -175,7 +199,7 @@ japi execute --cases out/exploration/cases.jsonl \
   --base-url http://127.0.0.1:8080 --output out/exploration-replay
 ```
 
-這些測例標為低信心。`observed_status` 記錄當次回應碼，`expected_status` 需按測試目的另行設定。認證、Cookie 與被遮蔽的 Header 會省略，重播時可透過 `--headers-file` 補上。帶有遮蔽參數值的 URL 或落在指定 base URL 範圍外的請求會略過。非 GET 探索需 `--allow-mutation`，重播寫入請求時也要加上該選項。Schemathesis 需另行安裝。
+這些測例標為低信心。`observed_status` 記錄當次回應碼，`expected_status` 需按測試目的另行設定。認證、Cookie 與被遮蔽的 Header 會省略，重播時可透過 `--headers-file` 補上。帶有遮蔽參數值的 URL 或落在指定 base URL 範圍外的請求會略過。非 GET 探索需 `--allow-mutation`，重播寫入請求時也要加上該選項。
 
 ## 7. Agent 探索（選配）
 
@@ -216,6 +240,16 @@ japi enrich --project /path/to/java-service \
 ```
 
 輸出 `context-bundle.json`，僅包含受限制的原始碼片段與未覆蓋行，供使用者選擇的 Coding Agent 產生候選測例。**CLI 本身不呼叫 LLM、不自動執行建議測例**。
+
+將 bundle 路徑與 manifest 任務一併交給 agent。請 agent 在候選 `evidence` 記錄命中的來源行、前置條件和預期分支。收件後，重播原本的案例及新增案例，再用 `coverage report` 比較同一組 class files 的覆蓋率。
+
+```bash
+japi execute --cases out/cases/cases.jsonl --cases out/agent-exploration/cases.jsonl \
+  --base-url http://127.0.0.1:8080 --launch-jar ./app.jar \
+  --jacoco-agent ./jacocoagent.jar --jacoco-cli ./jacococli.jar --output out/run-after
+japi coverage report --jacoco-cli ./jacococli.jar --exec out/run-after/jacoco.exec \
+  --classes ./target/classes --sources ./src/main/java --output out/coverage-after
+```
 
 ## 8. Exit Code
 

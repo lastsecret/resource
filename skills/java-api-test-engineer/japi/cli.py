@@ -17,7 +17,7 @@ from .static import discover_static
 from .cases import generate, quality_summary
 from .http_run import execute, parse_headers, run_summary, OPENER
 from .diff import compare, validate_policy
-from .coverage import dump, report, summarize
+from .coverage import dump, report, require_jacoco_jar, summarize
 from .enrich import context_bundle
 from .html_report import render_diff
 from .explore import explore
@@ -39,7 +39,8 @@ def main_parser():
     p.add_argument('--variants',type=int,default=1);p.add_argument('--fixtures',help='JSON object mapping "METHOD /path:name" to concrete values')
     p.add_argument('--output',default='out/cases')
     p=sub.add_parser('execute',help='Replay frozen HTTP cases; optionally start an instrumented local JAR')
-    p.add_argument('--cases',required=True);p.add_argument('--base-url',required=True)
+    p.add_argument('--cases',required=True,action='append',help='Frozen cases JSONL (repeatable, replayed in order)')
+    p.add_argument('--base-url',required=True)
     p.add_argument('--allow-remote',action='store_true');p.add_argument('--allow-mutation',action='store_true')
     p.add_argument('--block-low-confidence',action='store_true');p.add_argument('--header',action='append')
     p.add_argument('--headers-file',help='JSON object of shared request headers, overridden by --header')
@@ -71,15 +72,19 @@ def main_parser():
     c.add_argument('--output',default='out/coverage')
     c=cov.add_parser('summarize',help='Summarize existing JaCoCo XML (no JAR required)')
     c.add_argument('--xml',required=True);c.add_argument('--output',default='out/coverage')
-    p=sub.add_parser('explore',help='Explore endpoints with Schemathesis or a host agent')
-    p.add_argument('--mode',choices=['schemathesis','agent'],default='schemathesis')
+    p=sub.add_parser('explore',help='Explore request inputs with a schema, Schemathesis, or a host agent')
+    p.add_argument('--mode',choices=['schema','schemathesis','agent'],default='schemathesis')
     p.add_argument('--openapi');p.add_argument('--base-url')
     p.add_argument('--project',help='Source project for agent exploration')
-    p.add_argument('--catalog',help='Endpoint catalog for agent exploration')
+    p.add_argument('--catalog',help='Endpoint catalog for schema or agent exploration')
+    p.add_argument('--methods',default='GET',help='Comma separated HTTP methods for schema exploration')
+    p.add_argument('--variants',type=int,default=1,help='Variants per endpoint for schema exploration')
+    p.add_argument('--fixtures',help='Explicit test data for schema exploration')
     p.add_argument('--endpoint',action='append',help='Endpoint ID to investigate (repeatable, default: all)')
     p.add_argument('--allow-remote',action='store_true');p.add_argument('--allow-mutation',action='store_true')
     p.add_argument('--max-time',type=int,default=30);p.add_argument('--max-failures',type=int,default=10)
-    p.add_argument('--output',help='Output directory (default: out/exploration or out/agent-exploration)')
+    p.add_argument('--positive-only',action='store_true',help='Generate schema-valid inputs only in Schemathesis')
+    p.add_argument('--output',help='Output directory (defaults by exploration mode)')
     p=sub.add_parser('enrich',help='Create bounded source context for explicit external agent review')
     p.add_argument('--project',required=True);p.add_argument('--catalog',required=True);p.add_argument('--coverage-xml')
     p.add_argument('--max-sources',type=int,default=12);p.add_argument('--output',default='out/enrich')
@@ -91,13 +96,27 @@ def output_summary(out,data):
     print(compact_summary({'output':str(Path(out).resolve()), **data}))
 
 
+def write_generated_cases(args, out):
+    cases = generate(load_document(args.catalog), args.methods.split(','), args.variants,
+                     load_document(args.fixtures) if args.fixtures else None)
+    summary = quality_summary(cases)
+    save_jsonl(out / 'cases.jsonl', cases)
+    save_json(out / 'case-quality.json', {'summary': summary, 'cases': [
+        {'case_id': case['case_id'], 'confidence': case['quality_confidence'],
+         'warnings': case['quality_warnings']} for case in cases]})
+    output_summary(out, summary)
+    return 0
+
+
 def launch_java(args,folder):
     normalize_url(args.base_url,allow_remote=False)
     if not Path(args.launch_jar).is_file():raise JapiError('launch-jar does not exist')
     command=['java']
     if args.jacoco_agent:
-        if not Path(args.jacoco_agent).is_file():raise JapiError('jacoco-agent JAR does not exist')
-        command.append(f'-javaagent:{Path(args.jacoco_agent).resolve()}=output=tcpserver,address=127.0.0.1,port={args.jacoco_port}')
+        agent_jar = require_jacoco_jar(args.jacoco_agent, agent=True)
+        if args.jacoco_cli:
+            require_jacoco_jar(args.jacoco_cli)
+        command.append(f'-javaagent:{agent_jar}=output=tcpserver,address=127.0.0.1,port={args.jacoco_port}')
     command+=['-jar',str(Path(args.launch_jar).resolve()),*args.app_arg]
     folder.mkdir(parents=True,exist_ok=True)
     if os.name!='nt':folder.chmod(0o700)
@@ -146,22 +165,16 @@ def command(args):
                 spec=json.loads(content)
             except (ValueError,URLError) as e:raise JapiError(f'Cannot retrieve Springdoc OpenAPI: {e}') from e
             cat=catalog_from_openapi(spec,'springdoc-runtime')
+            save_json(out/'openapi.json',spec)
         save_json(out/'endpoints.json',cat)
         save_json(out/'discovery-decision.json',{'selected_mode':args.mode,'source':cat['source'],
                  'limitations':cat.get('warnings',[])})
         output_summary(out,{'endpoints':len(cat['endpoints']),'warnings':len(cat.get('warnings',[])), 'mode':args.mode})
         return 0
     if args.command=='generate':
-        cases=generate(load_document(args.catalog),args.methods.split(','),args.variants,
-                       load_document(args.fixtures) if args.fixtures else None)
-        save_jsonl(out/'cases.jsonl',cases)
-        summary=quality_summary(cases)
-        save_json(out/'case-quality.json',{'summary':summary,'cases':[
-            {'case_id':c['case_id'],'confidence':c['quality_confidence'],'warnings':c['quality_warnings']} for c in cases]})
-        output_summary(out,summary)
-        return 0
+        return write_generated_cases(args, out)
     if args.command=='execute':
-        cases=load_jsonl(args.cases)
+        cases = [case for path in args.cases for case in load_jsonl(path)]
         headers=parse_headers(args.header, args.headers_file)
         process=log=None
         try:
@@ -197,6 +210,10 @@ def command(args):
         output_summary(out,diffs['summary'])
         return 3 if diffs['summary']['different'] or diffs['summary']['inconclusive'] else 0
     if args.command=='explore':
+        if args.mode == 'schema':
+            if not args.catalog:
+                raise JapiError('Schema exploration requires --catalog')
+            return write_generated_cases(args, Path(args.output or 'out/schema-exploration'))
         if args.mode == 'agent':
             if not args.project or not args.catalog:
                 raise JapiError('Agent exploration requires --project and --catalog')
@@ -208,7 +225,8 @@ def command(args):
             raise JapiError('Schemathesis exploration requires --openapi and --base-url')
         if args.max_time<1 or args.max_failures<1:raise JapiError('max-time and max-failures must be positive')
         out = Path(args.output or 'out/exploration')
-        result=explore(args.openapi,args.base_url,out,args.allow_remote,args.allow_mutation,args.max_time,args.max_failures)
+        result=explore(args.openapi,args.base_url,out,args.allow_remote,args.allow_mutation,args.max_time,args.max_failures,
+                       positive_only=args.positive_only)
         output_summary(out,result)
         return 4 if result['exit_code'] or result['cases_export_status'] != 'exported' else 0
     if args.command=='coverage':
