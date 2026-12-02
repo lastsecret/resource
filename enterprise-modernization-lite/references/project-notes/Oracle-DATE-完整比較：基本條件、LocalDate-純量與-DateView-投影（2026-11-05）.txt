@@ -1,0 +1,113 @@
+# Oracle DATE 相容性：基本條件、純量與介面投影兩階段實測
+
+日期：2026-11-05。專案：oracle-date-compat 1.1.0。
+本文整合兩階段測試，補充先前專案來源「Oracle DATE：Boot 3／4 實測結果與版本比較（2026-11-05）」僅涵蓋直接回傳 LocalDate 的範圍。判斷投影相容性時應以本文的第二階段結果為準。
+資料來源：使用者在本機實際執行四次 Maven 命令後提供的完整輸出；不是模擬結果。
+
+## 一、測試基本條件
+- macOS 主機，Java 21.0.12.1；Spring Boot 測試在主機以 Maven 執行，只有真實 Oracle Database Free 在 Docker 執行。沒有使用 H2。
+- 相同 Oracle 服務 FREEPDB1，同一張 DATE_TEST 資料表。Boot 3 日誌顯示資料庫 23.26；Boot 4 顯示 23.26.3。
+- 每個階段依序執行 mvn clean test -Pboot3 與 mvn clean test -Pboot4，不同時執行，因為測試會重設同一張表。
+- SpringBootTest、Spring Data JPA、JdbcTemplate、JUnit 5。Hibernate schema generation 關閉：spring.jpa.hibernate.ddl-auto=none。
+- 每次測試前查 USER_TABLES，不存在時建立資料表，再 DELETE 舊資料並 INSERT 固定測試值。
+- 測試會捕捉查詢／映射例外並印出 EXCEPTION，不讓這類錯誤使 Maven 失敗；連線與初始化錯誤仍會使測試失敗。因此 BUILD SUCCESS 不等於所有映射案例成功。
+
+### 相依版本
+| 元件 | boot3 | boot4 |
+|---|---|---|
+| Spring Boot | 3.5.7 | 4.0.9 |
+| Hibernate ORM | 6.6.33.Final | 7.2.25.Final |
+| Spring Data JPA | 3.5.5 | 4.0.8 |
+| Spring Data Commons | 3.5.5 | 4.0.8 |
+| Spring Data BOM | 2025.0.5 | 2025.1.8 |
+| Oracle JDBC ojdbc11 | 23.7.0.25.01 | 23.9.0.25.07 |
+| Maven compiler plugin | 3.14.1 | 3.14.1 |
+| Maven Surefire plugin | 3.5.3 | 3.5.3 |
+Spring Data 版本依本機 BOM 核對；Hibernate、JDBC 與執行輸出交叉核對。專案依 Spring Boot BOM 管理相依版本，未另行覆寫。切換 profile 會同時更換 Hibernate、Spring Data 與 JDBC，屬整組版本比較。
+
+### 資料結構與固定測試值
+CREATE TABLE DATE_TEST (ID NUMBER(19) PRIMARY KEY, DATE_VALUE DATE);
+INSERT INTO DATE_TEST(ID, DATE_VALUE)
+VALUES (1, TO_DATE('2026-11-05 18:25:36', 'YYYY-MM-DD HH24:MI:SS'));
+
+實體 DateRecord：@Entity、@Table(name="DATE_TEST")；@Id public Long id；@Column(name="DATE_VALUE") public LocalDate dateValue。
+四次測試的 JDBC SELECT TO_CHAR(DATE_VALUE, 'YYYY-MM-DD HH24:MI:SS') 均回傳 2026-11-05 18:25:36。Oracle 資料保存時分秒，LocalDate 結果只呈現日期，不代表資料庫內容被改寫。
+
+## 二、第一階段：直接回傳 LocalDate 純量
+Repository 方法：
+@Query("select d.dateValue from DateRecord d where d.id = :id")
+LocalDate jpql(@Param("id") Long id);
+
+@Query(value = "select DATE_VALUE from DATE_TEST where ID = :id", nativeQuery = true)
+LocalDate nativeDate(@Param("id") Long id);
+
+另保留相同 Native SQL 回傳 Object 的 nativeRaw()，觀察預設 Java 型別；Entity 案例取得 findById() 的 dateValue。
+
+### 實測結果
+| 案例 | boot3／Hibernate 6 | boot4／Hibernate 7 |
+|---|---|---|
+| JPQL → LocalDate | SUCCESS LocalDate 2026-11-05 | SUCCESS LocalDate 2026-11-05 |
+| Native → Object | SUCCESS java.sql.Timestamp 2026-11-05 18:25:36.0 | SUCCESS java.time.LocalDateTime 2026-11-05T18:25:36 |
+| Native → LocalDate | EXCEPTION ClassCastException：Timestamp cannot be cast to LocalDate | SUCCESS LocalDate 2026-11-05 |
+| Entity → LocalDate | SUCCESS LocalDate 2026-11-05 | SUCCESS LocalDate 2026-11-05 |
+
+執行完成時間（Asia/Taipei）：boot3 22:35:50、boot4 22:36:22。兩次均 Tests run: 1, Failures: 0, Errors: 0, Skipped: 0，BUILD SUCCESS；boot3 映射例外已被診斷程式捕捉。
+
+## 三、第二階段：包一層 DateView 介面投影
+新增介面：
+public interface DateView {
+    LocalDate getDateValue();
+}
+
+Repository 方法改為：
+@Query("select d.dateValue as dateValue from DateRecord d where d.id = :id")
+DateView jpql(@Param("id") Long id);
+
+@Query(value = "select DATE_VALUE as \"dateValue\" from DATE_TEST where ID = :id", nativeQuery = true)
+DateView nativeDate(@Param("id") Long id);
+
+Native SQL 實際欄位別名為雙引號包住的 dateValue，以配合 getter 的屬性名稱。nativeRaw() 仍以原 Native SQL 回傳 Object。Entity 案例改讓診斷函式接收完整 DateRecord，再讀取 dateValue。
+
+測試在 try/catch 內呼叫 view.getDateValue()，因為介面投影的轉換可能延後到 getter 執行才發生；成功輸出包含外層物件類別、內層日期值與型別。
+注意：DateView 是介面投影，執行時為 Spring Data 代理物件，並不是具有建構子的 DTO class 或 record；本次沒有測試 class／record DTO。
+
+### 實測結果
+| 案例 | boot3／Hibernate 6 | boot4／Hibernate 7 |
+|---|---|---|
+| JPQL → DateView | SUCCESS proxy，dateValue=2026-11-05，型別 LocalDate | SUCCESS proxy，dateValue=2026-11-05，型別 LocalDate |
+| Native → Object | SUCCESS java.sql.Timestamp 2026-11-05 18:25:36.0 | SUCCESS java.time.LocalDateTime 2026-11-05T18:25:36 |
+| Native → DateView（含 getter） | SUCCESS proxy，dateValue=2026-11-05，型別 LocalDate | EXCEPTION UnsupportedOperationException，無匹配 Converter |
+| Entity → DateRecord（讀取欄位） | SUCCESS DateRecord，dateValue=2026-11-05，型別 LocalDate | SUCCESS DateRecord，dateValue=2026-11-05，型別 LocalDate |
+
+boot3 proxy 類別 jdk.proxy2.$Proxy131；boot4 的 JPQL proxy 類別 jdk.proxy2.$Proxy156。代理編號是執行細節，不能作為相容性依據。
+boot4 Native 投影完整錯誤：
+java.lang.UnsupportedOperationException: Cannot project java.time.LocalDateTime to java.time.LocalDate; Target type is not an interface and no matching Converter found
+此處 Target type 是 getter 目標 LocalDate，不是指 DateView 沒有宣告成介面。
+
+執行完成時間（Asia/Taipei）：boot3 22:58:00、boot4 22:58:14。兩次均 Tests run: 1, Failures: 0, Errors: 0, Skipped: 0，BUILD SUCCESS；boot4 映射例外已被診斷程式捕捉。
+
+## 四、前後差異與結論
+| 比較項目 | 第一階段 | 第二階段 |
+|---|---|---|
+| 查詢方法回傳型別 | LocalDate 純量 | DateView 介面投影，getter 回傳 LocalDate |
+| 選取欄位別名 | 沒有指定投影別名 | JPQL 與 Native 指定 dateValue |
+| 檢查位置 | 方法直接回傳結果 | 方法取得代理後，再呼叫 getter |
+| Native boot3 | 失敗：Timestamp 強制轉型 | 成功：投影 getter 取得 LocalDate |
+| Native boot4 | 成功 | 失敗：LocalDateTime → LocalDate 無 Converter |
+| Native 原始 Object 型別 | boot3 Timestamp／boot4 LocalDateTime | 同第一階段 |
+| JPQL、Entity 日期結果 | 兩版均成功 | 兩版均成功 |
+
+結論：結果確實反轉。外包介面投影會改變結果處理路徑，不能視為單純把相同值裝進一個容器；「純量成功」不能推論「介面投影也成功」。本次重現的是指定版本組合下，Oracle DATE 的 Native 介面投影 LocalDate getter 在 boot4 發生轉換例外。
+
+## 五、原因分析及尚待確認事項
+已知文件行為：Hibernate 7 未指定 @SqlResultSetMapping 的 Native Query 預設日期時間結果由 java.sql 改為 java.time，與兩階段的 Timestamp → LocalDateTime 實測一致。
+官方依據：https://docs.hibernate.org/orm/7.0/migration-guide/
+
+由輸出可判讀：
+- 第一階段 boot3 的純量回傳路徑未完成 Timestamp → LocalDate，最終 ClassCastException；boot4 純量路徑成功，但尚未追蹤其實際轉換位置。
+- 第二階段 boot3 投影 getter 能取得 LocalDate；boot4 投影 getter 明確回報 LocalDateTime → LocalDate 沒有匹配 Converter。
+- JPQL／Entity 有實體 LocalDate 映射資訊，兩版結果一致。
+
+證據界線：沒有逐步除錯或記錄完整轉換呼叫堆疊，不能斷言第一階段 boot4 一定先取得 LocalDateTime 再呼叫 toLocalDate()；也尚未單獨驗證是哪個函式或 converter 負責 boot3 成功。三組相依版本同時變更，不能將所有差異單獨歸因於某一套件。前後測試亦同時增加欄位別名，未對別名做獨立控制實驗。
+
+建議後續控制實驗（尚未執行）：固定兩 profile 的 ojdbc11 版本；測試 Hibernate 7 相容設定 spring.jpa.properties.hibernate.query.native.prefer_jdbc_datetime_types=true；另測 LocalDateTime getter、class／record DTO 或明確結果映射。這些是驗證方向，不能當作已確認修復。需要正式回歸測試時，應加入相應斷言，避免只看 BUILD SUCCESS。

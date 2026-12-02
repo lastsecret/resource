@@ -1,0 +1,19 @@
+# Maven OpenRewrite fast path
+
+Use the reactor root and existing settings/profiles, wrapper if present. The placeholders below must be substituted with pinned versions actually available in the approved repository. Do not insert an unverified plugin declaration. Use project's configured plugin if already compatible, otherwise fully qualified coordinates. The examples are single lines, portable across shells (quote each `-D...` argument).
+
+```sh
+mvn org.openrewrite.maven:rewrite-maven-plugin:PLUGIN_VERSION:discover "-Drewrite.recipeArtifactCoordinates=org.openrewrite.recipe:rewrite-spring:RECIPE_VERSION"
+mvn org.openrewrite.maven:rewrite-maven-plugin:PLUGIN_VERSION:run "-Drewrite.recipeArtifactCoordinates=org.openrewrite.recipe:rewrite-spring:RECIPE_VERSION" "-Drewrite.activeRecipes=org.openrewrite.java.spring.boot4.UpgradeSpringBoot_4_0" "-Drewrite.exclusions=.modernization,.modernization/**,**/.modernization,**/.modernization/**,.modernization-lite,.modernization-lite/**,**/.modernization-lite,**/.modernization-lite/**,**/target/**"
+```
+
+Use exact available recipe names; include any additional known historical snapshot/artifact directories relative to reactor root. Check that no snapshot is a declared Maven module; exclusion globs do not remove Maven reactor modules. Default snapshots now live under `.modernization/lite/`. The exclusion argument is mandatory for all Rewrite execution goals; merge existing exclusions and confirm effective configuration does not replace them. See [isolation guide](ISOLATION.md). If a broad custom plugin cannot exclude snapshots safely, avoid that invocation and report/resolve the conflict rather than running against the backup. Use same settings/profiles for discovery, run and verification. Confirm effective plugin configuration does not activate unrelated recipes; if required use a scoped configuration and remove any temporary migration-only declarations afterwards. Optional `dryRun` before `run` only when useful; no duplicate default dry run. Existing plugin may fork lifecycle; if supported and classpath prepared, `runNoFork` can avoid duplicate builds, but don't force it when dependencies/generated sources are missing. Do not assume a recipe bumps to requested exact patch.
+
+3.5→4.1 example: successful discovery of 4.0 but not 4.1 means use 4.0 first, inspect actual result, then Agent updates to final version and applies relevant 4.0→4.1/component rules. If both available, execute each in order. For longer paths, select compatible intermediate stages; do not invent recipe IDs. If an earlier required stage is unavailable, use Agent for that stage; rediscover only if a later stage can now safely apply. A failed discovery is UNKNOWN, not absence. On repository failure, try existing alternate pinned approved coordinate only when evidence warrants; otherwise proceed manually and document. Never treat generic dependency version bump as proof of behavioral migration. Always complete Knowledge Rule review even when every stage is handled by OpenRewrite and tests pass.
+
+Sources: [Maven plugin configuration](https://docs.openrewrite.org/reference/rewrite-maven-plugin), [running without changing the POM](https://docs.openrewrite.org/running-recipes/running-rewrite-on-a-maven-project-without-modifying-the-build), [plugin goal reference](https://openrewrite.github.io/rewrite-maven-plugin/plugin-info.html).
+
+## Recipe planning notes
+
+- The previously reviewed catalog documented `UpgradeSpringBoot_4_0`; do not assume `UpgradeSpringBoot_4_1` exists. Discover available IDs in the actual approved artifact.
+- No dedicated HikariCP 6→7 or Oracle JDBC 23.7→23.9 recipe was found in the earlier review. Prefer Boot/vendor BOM management. A discovered `org.openrewrite.maven.UpgradeDependencyVersion` can update an explicit pin or necessary override, but cannot verify runtime behavior. Do not add unnecessary version pins.

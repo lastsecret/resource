@@ -1,0 +1,47 @@
+# Technical sources
+
+Original source index retained from v1.0.1 (review date 2026-11-25 where recorded). Links are upstream references, not local runtime evidence; no new external re-verification was performed for this cleanup.
+
+- `BOOT4_MIGRATION` — Spring Boot 4.0 Migration Guide: https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.0-Migration-Guide
+- `BOOT4_PROPERTIES` — Spring Boot 4.0 Common Application Properties: https://docs.spring.io/spring-boot/4.0/appendix/application-properties/
+- `BOOT35_PROPERTIES` — Spring Boot 3.5 Common Application Properties: https://docs.spring.io/spring-boot/3.5/appendix/application-properties/
+- `BOOT4_REQUIREMENTS` — Spring Boot 4 System Requirements: https://docs.spring.io/spring-boot/system-requirements.html
+- `BOOT4_MODULES` — Modularizing Spring Boot: https://spring.io/blog/2025/10/28/modularizing-spring-boot/
+- `HIB7_MIGRATION` — Hibernate ORM 7.0 Migration Guide: https://docs.hibernate.org/orm/7.0/migration-guide/
+- `HIB7_ORACLE` — Hibernate ORM 7.1 Introduction - Date and time / Oracle DATE: https://docs.hibernate.org/orm/7.1/introduction/html_single/
+- `SPRING7_RELEASE` — Spring Framework 7.0 Release Notes: https://github.com/spring-projects/spring-framework/wiki/Spring-Framework-7.0-Release-Notes
+- `SEC7_MIGRATION` — Spring Security 7.0 Migration Guide: https://docs.spring.io/spring-security/reference/migration/
+- `MYBATIS_STARTER_REQ` — MyBatis Spring Boot Starter compatibility: https://github.com/mybatis/spring-boot-starter/blob/master/README.md
+- `MYBATIS_SPRING_REQ` — MyBatis-Spring compatibility: https://mybatis.org/spring/
+- `MYBATIS_STARTER_DOC` — MyBatis Spring Boot starter reference: https://mybatis.org/spring-boot-starter/mybatis-spring-boot-autoconfigure/
+- `MYBATIS_PLUS_INSTALL` — MyBatis-Plus Boot4 installation: https://baomidou.com/en/getting-started/install/
+- `SEC7_CONFIG_PREP` — Spring Security 6.5 preparing for 7 configuration: https://docs.spring.io/spring-security/reference/6.5/migration-7/configuration.html
+- `SEC7_AUTH_MIGRATION` — Spring Security 7 servlet authorization migration: https://docs.spring.io/spring-security/reference/migration/servlet/authorization.html
+- `SEC7_AUTH_REQUEST` — Spring Security 7 authorize requests: https://docs.spring.io/spring-security/reference/7.0/servlet/authorization/authorize-http-requests.html
+- `SEC7_AUTH_PREP` — Spring Security 6.5 preparing for authorization: https://docs.spring.io/spring-security/reference/6.5/migration-7/authorization.html
+- `SEC7_OAUTH_PREP` — Spring Security 6.5 preparing for OAuth2: https://docs.spring.io/spring-security/reference/6.5/migration-7/oauth2.html
+- `SEC7_OAUTH_MIGRATION` — Spring Security 7 servlet OAuth2 migration: https://docs.spring.io/spring-security/reference/migration/servlet/oauth2.html
+- `SEC7_SESSION_REF` — Spring Security session management: https://docs.spring.io/spring-security/reference/7.0/servlet/authentication/session-management.html
+- `SPRINGDOC_FAQ` — springdoc OpenAPI compatibility FAQ: https://springdoc.org/faq.html
+- `SPRING_CLOUD_COMPAT` — Spring Cloud compatibility matrix: https://spring.io/projects/spring-cloud/
+- `HIKARI_CHANGES` — HikariCP upstream CHANGES: https://github.com/brettwooldridge/HikariCP/blob/dev/CHANGES
+- `HIKARI_ISSUE_2344` — HikariCP v7 breaking changes discussion: https://github.com/brettwooldridge/HikariCP/issues/2344
+- `ORACLE_JDBC_DOWNLOADS` — Oracle JDBC and UCP Downloads: https://www.oracle.com/database/technologies/appdev/jdbc-downloads.html
+- `ORACLE_JDBC_BOM` — Oracle JDBC BOM 23.9 artifact metadata: https://central.sonatype.com/artifact/com.oracle.database.jdbc/ojdbc-bom/23.9.0.25.07
+- `REWRITE_MAVEN_UPGRADE` — OpenRewrite Upgrade Maven dependency version: https://docs.openrewrite.org/recipes/maven/upgradedependencyversion
+- `REWRITE_DEP_UPGRADE` — OpenRewrite Upgrade Gradle or Maven dependency versions: https://docs.openrewrite.org/recipes/java/dependencies/upgradedependencyversion
+- `REWRITE_BOOT4` — OpenRewrite Spring Boot 4.0 Upgrade: https://docs.openrewrite.org/recipes/java/spring/boot4/upgradespringboot_4_0-community-edition/
+- `JACKSON3_NULL_FEATURE` — Jackson 3.0 DeserializationFeature: FAIL_ON_NULL_FOR_PRIMITIVES: https://github.com/FasterXML/jackson-databind/blob/3.x/src/main/java/tools/jackson/databind/DeserializationFeature.java
+- `JACKSON3_MAPPER_FEATURE` — Jackson 3.0 MapperFeature: SORT_PROPERTIES_ALPHABETICALLY: https://github.com/FasterXML/jackson-databind/blob/3.x/src/main/java/tools/jackson/databind/MapperFeature.java
+- `JACKSON3_MAPPER_BUILDER` — Jackson 3 MapperBuilder: configureForJackson2 and mapper feature configuration: https://github.com/FasterXML/jackson-databind/blob/3.x/src/main/java/tools/jackson/databind/cfg/MapperBuilder.java
+- `BOOT4_JSON_REFERENCE` — Spring Boot 4.0 JSON reference and auto-configuration: https://docs.spring.io/spring-boot/4.0/reference/features/json.html
+- `SPRING_BOOT_41_NOTES` — Spring Boot 4.1 Release Notes: https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.1-Release-Notes
+- `SPRING_BOOT_413_REQ` — Spring Boot 4.1.3 requirements: https://docs.spring.io/spring-boot/4.1/system-requirements.html
+- `JOOQ_JDK_MATRIX` — jOOQ JDK support matrix: https://www.jooq.org/download/support-matrix-jdk
+- `V09_HIB71_LOCKOPTIONS_001` — LockOptions: https://docs.hibernate.org/orm/7.1/migration-guide/
+- `V09_HIB72_REGISTRY_001` — Registry Generic Signatures: https://docs.hibernate.org/orm/7.2/migration-guide/
+- `V09_HIB73_COLUMNS_001` — Removed @Columns: https://docs.hibernate.org/orm/7.3/migration-guide/
+- `V09_HIB73_SINGLE_RESULT_002` — Result deduplication: https://docs.hibernate.org/orm/7.3/migration-guide/
+- `V09_HIB73_SCHEMA_003` — Schema actions now executed even without mapped entities: https://docs.hibernate.org/orm/7.3/migration-guide/
+- `V09_HIB74_ORACLE_DATE_001` — HQL current date and local date on Oracle: https://docs.hibernate.org/orm/7.4/migration-guide/
+- `V09_JCK31_NULLNODE_001` — NullNode coercion / 3.1: https://github.com/FasterXML/jackson-databind/issues/5558

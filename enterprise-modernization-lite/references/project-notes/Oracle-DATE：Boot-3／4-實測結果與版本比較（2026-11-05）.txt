@@ -1,0 +1,50 @@
+# Oracle DATE：Spring Boot 3／4 實測比較
+
+測試日期：2026-11-05。專案 oracle-date-compat 1.1.0。以下為使用者在本機執行並提供的實際輸出整理，使用真實 Oracle Database Free Docker 容器，並非 H2 模擬。
+
+## 版本
+| 元件 | boot3 | boot4 |
+|---|---|---|
+| Spring Boot | 3.5.7 | 4.0.9 |
+| Hibernate ORM | 6.6.33.Final | 7.2.25.Final |
+| Spring Data JPA | 3.5.5 | 4.0.8 |
+| Spring Data Commons | 3.5.5 | 4.0.8 |
+| Spring Data BOM | 2025.0.5 | 2025.1.8 |
+| Oracle JDBC ojdbc11 | 23.7.0.25.01 | 23.9.0.25.07 |
+
+Java 21.0.12.1。Boot 4 日誌顯示 Oracle 23.26.3，Boot 3 日誌顯示 23.26。相依版本由各自 Spring Boot BOM 管理，未另行覆寫；Spring Data 版本依本機 BOM 核對。
+
+## 執行與資料
+依序執行 mvn clean test -Pboot3 與 mvn clean test -Pboot4，兩者 BUILD SUCCESS，Tests run: 1, Failures: 0, Errors: 0, Skipped: 0。
+測試資料為 DATE_TEST(ID NUMBER(19) PRIMARY KEY, DATE_VALUE DATE)，ID=1，DATE_VALUE=2026-11-05 18:25:36。
+兩版 JDBC TO_CHAR 查詢均確認值為 2026-11-05 18:25:36。
+實體欄位宣告 @Column(name="DATE_VALUE") public LocalDate dateValue。
+JPQL 為 select d.dateValue from DateRecord d where d.id = :id。
+Native SQL 為 select DATE_VALUE from DATE_TEST where ID = :id，分別宣告 Object 與 LocalDate 回傳型別。
+
+## 實測結果
+| 查詢 | boot3／Hibernate 6 | boot4／Hibernate 7 |
+|---|---|---|
+| JPQL → LocalDate | SUCCESS java.time.LocalDate 2026-11-05 | SUCCESS java.time.LocalDate 2026-11-05 |
+| Native → Object | SUCCESS java.sql.Timestamp 2026-11-05 18:25:36.0 | SUCCESS java.time.LocalDateTime 2026-11-05T18:25:36 |
+| Native → LocalDate | EXCEPTION ClassCastException: java.sql.Timestamp cannot be cast to java.time.LocalDate | SUCCESS java.time.LocalDate 2026-11-05 |
+| Entity → LocalDate | SUCCESS java.time.LocalDate 2026-11-05 | SUCCESS java.time.LocalDate 2026-11-05 |
+
+注意：測試刻意 catch 並列印映射例外，因此 boot3 雖然 BUILD SUCCESS，Native → LocalDate 仍失敗；不能只用 Maven exit code 判斷映射相容性。
+
+## 原因分析與證據界線
+1. Hibernate 7 官方遷移文件明確記載：未指定 @SqlResultSetMapping 的 Native Query，日期時間預設從 java.sql.Date／Time／Timestamp 改為 java.time.LocalDate／LocalTime／LocalDateTime。本次 Native → Object 的 Timestamp → LocalDateTime 與此變更一致。
+官方文件：https://docs.hibernate.org/orm/7.0/migration-guide/
+2. boot3 的 Native → LocalDate 路徑實際拿到 Timestamp，未完成 LocalDate 轉換，於回傳路徑出現 ClassCastException。Repository 方法只宣告 LocalDate，不保證該版本組合會完成轉換。
+3. boot4 的相同方法成功，證明這個新版組合可以處理此案例；目前未追蹤完整呼叫堆疊或做隔離實驗，不能確定是 Spring Data 的結果處理或 Hibernate 的指定型別擷取負責，也不能斷言一定先取得 LocalDateTime 再呼叫 toLocalDate()。
+4. JPQL／Entity 有實體 LocalDate 型別資訊，因此兩版結果均為日期。Oracle 資料仍保留時分秒，LocalDate 結果未呈現時間不代表資料被改寫。
+5. 同時更換 Hibernate、Spring Data 與 JDBC driver，這是整組版本比較。若要單獨歸因，仍需固定 driver 並做控制實驗。
+
+## 升級影響與後續驗證
+- 本案例 Native → LocalDate 在 boot4 成功；不能推廣為所有 Native 日期查詢皆無相容性問題。
+- 既有 Native 結果若強轉 Timestamp，升級後可能因實際回傳 LocalDateTime 而失敗。
+- Hibernate 7 可用 spring.jpa.properties.hibernate.query.native.prefer_jdbc_datetime_types=true 恢復 Native 預設 JDBC 日期時間型別；尚未在本專案實測此設定，也不保證修復 LocalDate 回傳問題。
+- 建議後續固定兩版 ojdbc11 版本，再加入上述相容設定比較，並將診斷輸出改為適當斷言以驗證預期行為。
+
+## 執行環境補充
+Codex 工具原先執行受沙箱限制：無法寫 ~/.m2/repository/.locks，繞過鎖後連 Oracle 出現 SocketException: Operation not permitted。這是工具環境限制，並非使用者專案或 Oracle 故障；使用者本機兩個命令均成功連線並完成測試。

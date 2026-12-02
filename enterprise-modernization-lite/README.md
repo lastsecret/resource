@@ -1,0 +1,13 @@
+# Enterprise Modernization Lite 1.0.2
+
+Install this whole `enterprise-modernization-lite/` directory into the Agent's Skills directory (e.g. `~/.claude/skills/`), alongside or instead of the full `enterprise-modernization` skill. Invoke `/enterprise-modernization-lite` or explicitly ask to use Lite. Maven projects are the primary scope; no Git repository required. No Python packages required; Python 3.9+ is optional for the snapshot/checklist helper. This is an Agent-guided skill, not a deterministic workflow engine; it cannot force a host Agent to follow its instructions. No actual migration runtime validation is implied by packaging.
+
+Default snapshot path: `<reactor>/.modernization/lite/<timestamp>/baseline/`. The whole `.modernization/` and `.modernization-lite/` trees are always excluded from snapshots, live scans and Rewrite. The helper creates a local `.modernization/lite/.gitignore` when absent; no root `.gitignore` changes or Git requirement. See [isolation guide](references/ISOLATION.md). Each run keeps `progress.md` and `checks.csv` beside baseline. Do not commit or upload snapshots/logs, which can include private config. A new run never overwrites a prior one. The helper excludes generated outputs by common directory names; `target`, `build` and `out` are excluded at Maven module roots, not inside Java packages (override `--keep-dir NAME` if a real source directory uses one of those names). For custom generated output use `--exclude-dir NAME`. Review exclusions and skipped links/special files in `snapshot.json`. If snapshot is incomplete, fix omissions or agree on a different backup before upgrading. On Windows use `py -3` if installed. No Git, Maven or Python dependency is used by the snapshot helper itself.
+
+```sh
+python scripts/lite.py snapshot --project /path/to/reactor
+```
+
+Core workflow: intent → dependency/recipe plan → snapshot → Rewrite + Agent → build/test → parallel rule review + focused A/B → final report. No full baseline build by default; no mandatory dry run; no per-hit tasks; no scanner/state-machine/quality-gate executable. Knowledge Rule review is mandatory even if OpenRewrite completes the entire upgrade and all tests pass. All 103 checklist IDs must be accounted for. Rules and evidence remain; the main Agent reports unresolved items instead of forcing green. The full v0.15.2 tool is not modified.
+
+Knowledge: `references/catalog.json` is the ID index; read only assigned Markdown guides in `references/rules/`. `references/TEST-IDEAS.md` provides optional test examples, not a required suite. `references/SOURCES.md` links upstream evidence. Java, MariaDB and server policies have dedicated readable guides.

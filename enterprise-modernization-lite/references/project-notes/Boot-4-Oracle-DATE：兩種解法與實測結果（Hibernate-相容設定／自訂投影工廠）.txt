@@ -1,0 +1,106 @@
+# Boot 4 Oracle DATE 投影：兩種解法與實測結果
+
+日期：2026-11-05。本文件補充本 Project 先前的基本條件與純量／DateView 比較文件。先前列為待驗證的 Hibernate 相容設定與自訂投影方案，現在都已在使用者本機 Oracle 整合測試確認成功。
+
+## 問題與共同條件
+Spring Boot 4.0.9、Hibernate ORM 7.2.25.Final、Spring Data JPA／Commons 4.0.8、ojdbc11 23.9.0.25.07、Java 21.0.12.1。真實 Oracle Free Docker，日誌版本 23.26.3，服務 FREEPDB1。DATE_TEST 的 DATE_VALUE DATE 固定值為 2026-11-05 18:25:36。
+Repository Native SQL：select DATE_VALUE as "dateValue" from DATE_TEST where ID = :id。
+回傳 DateView 介面，getter 宣告 LocalDate getDateValue()。另以原始 Native SQL 回傳 Object 觀察 Java 型別。
+原始問題：Hibernate 7 預設 Native → Object 回傳 LocalDateTime；投影 getter 發生 UnsupportedOperationException: Cannot project java.time.LocalDateTime to java.time.LocalDate; Target type is not an interface and no matching Converter found。
+
+## 解法一：Hibernate 日期時間型別相容設定
+在 application.properties 設定：
+spring.jpa.properties.hibernate.query.native.prefer_jdbc_datetime_types=true
+
+此階段沒有自訂投影工廠，DateView 與 Repository 回傳型別不變，也沒有降版 Hibernate、Spring Data 或 JDBC。
+作用：讓沒有明確結果映射等型別指示的 Native 日期時間結果，恢復偏好 java.sql 日期時間型別。這是恢復 Hibernate 6 的 Native 預設日期時間回傳行為，不是讓整個 Hibernate 7 的型別判斷、JPQL／Entity 或其他功能都回到 Hibernate 6。
+
+### 本機實測
+命令：mvn clean test -Pboot4
+完成時間：2026-11-05 23:19:18 +08:00。
+| 案例 | 結果 |
+|---|---|
+| JDBC 檢查資料 | 2026-11-05 18:25:36 |
+| JPQL → DateView | SUCCESS，LocalDate 2026-11-05 |
+| Native → Object | SUCCESS，java.sql.Timestamp 2026-11-05 18:25:36.0 |
+| Native → DateView | SUCCESS，LocalDate 2026-11-05 |
+| Entity → DateRecord | SUCCESS，欄位 LocalDate 2026-11-05 |
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0；BUILD SUCCESS。此階段診斷程式會 catch 映射例外，成功依據是各項 SUCCESS 輸出，而不是只看 Maven 狀態。
+
+### 使用範圍
+優點：一行設定，適合先維持舊 Native 日期時間型別契約，不用修改既有投影。
+影響：作用於該 persistence unit 的 Native 預設日期時間結果，其他程式如果預期原始結果為 LocalDateTime，也會受影響，需回歸驗證。
+當時設定加在 src/test/resources/application.properties，只有測試生效；正式應用須加在自己的 runtime 設定。
+
+## 解法二：自訂全域 JPA 介面投影工廠
+此階段將相容設定設為 false：
+spring.jpa.properties.hibernate.query.native.prefer_jdbc_datetime_types=false
+
+保留 Hibernate 7 Native 的 LocalDateTime，只在投影 getter 宣告 LocalDate 且實際值為 LocalDateTime 時呼叫 toLocalDate()。DateView 不用逐一加 @Value，也不改 Repository 回傳型別。
+
+### 實作
+App.java 加上：
+@EnableJpaRepositories(repositoryFactoryBeanClass = DateAwareJpaRepositoryFactoryBean.class)
+
+DateAwareJpaRepositoryFactoryBean<T extends Repository<S, ID>, S, ID> 繼承 JpaRepositoryFactoryBean<T, S, ID>，constructor 接收 Class<? extends T>。
+覆寫 createRepositoryFactory(EntityManager)，建立 JpaRepositoryFactory 子類，覆寫 getProjectionFactory(ClassLoader, BeanFactory)，回傳 DateProjectionFactory 並設定 BeanClassLoader 與 BeanFactory。
+DateProjectionFactory 繼承 CollectionAwareProjectionFactory，以保留 JPA collection projection metadata；覆寫 postProcessAccessorInterceptor，先呼叫 super 保留 SpEL 行為，再包裝回傳值：
+
+MethodInterceptor delegate = super.postProcessAccessorInterceptor(interceptor, source, projectionType);
+return invocation -> {
+    Object value = delegate.invoke(invocation);
+    if (invocation.getMethod().getReturnType() == LocalDate.class
+            && value instanceof LocalDateTime dateTime) {
+        return dateTime.toLocalDate();
+    }
+    return value;
+};
+
+null、原本 LocalDate 與其他型別原樣通過。toLocalDate() 直接取 LocalDateTime 的日期部分，不引入時區轉換。
+範圍：由這個自訂 Repository 工廠建立的 JPA 介面投影；不是所有 JSON、MVC、純量回傳或 class／record DTO 的全域轉換服務。其他 @EnableJpaRepositories 掃描區若另有工廠，也需一致配置。
+不透過 reflection 修改 Spring Data 私有靜態 ConversionService。一般 Converter bean 或 MVC addFormatters() 不會自動註冊進投影自己的轉換服務。
+
+### 驗證
+DateProjectionFactoryTest：
+1. LocalDateTime 經 getter 正確轉 LocalDate。
+2. 原有 LocalDate 與 null 保持不變。
+3. 保留 @Value SpEL getter 處理。
+以上 3 項在 boot3 與 boot4 的單元測試均通過。
+
+DateCompatibilityTest 新增 nativeProjectionGetterReturnsExpectedDate，以 assertEquals(LocalDate.of(2026, 11, 5), repo.nativeDate(1L).getDateValue()) 驗證真實 Oracle getter；這項測試不吞例外，失敗會讓 Maven 失敗。
+
+### 本機整合實測
+命令：mvn clean test -Pboot4
+完成時間：2026-11-05 23:22:44 +08:00。
+| 案例 | 結果 |
+|---|---|
+| JDBC 檢查資料 | 2026-11-05 18:25:36 |
+| JPQL → DateView | SUCCESS，LocalDate 2026-11-05 |
+| Native → Object | SUCCESS，java.time.LocalDateTime 2026-11-05T18:25:36 |
+| Native → DateView | SUCCESS，LocalDate 2026-11-05 |
+| Entity → DateRecord | SUCCESS，欄位 LocalDate 2026-11-05 |
+DateCompatibilityTest：2 項通過；DateProjectionFactoryTest：3 項通過。
+合計 Tests run: 5, Failures: 0, Errors: 0, Skipped: 0；BUILD SUCCESS。
+Native 原始結果仍為 LocalDateTime，但投影 getter 成功，確認此方案不是透過恢復 Timestamp 來繞過問題。
+
+## 三種狀態比較
+| Boot 4 狀態 | Native → Object | DateView.getDateValue() |
+|---|---|---|
+| 預設／未修正 | LocalDateTime | 失敗，無匹配 Converter |
+| Hibernate 相容設定 true | Timestamp | 成功 LocalDate |
+| 相容設定 false＋自訂投影工廠 | LocalDateTime | 成功 LocalDate |
+
+## 原因歸屬與限制
+Hibernate 7 的 Native 預設日期時間型別變更是已知觸發點；Spring Data 投影缺少對應 LocalDateTime → LocalDate 轉換，使 getter 失敗。可描述為 Hibernate 行為變更碰到投影轉換限制。
+沒有測試只降 Spring Data 到 3.5.5 的混搭組合，不能認定這是 Spring Data 升級本身引入的退化，也不能斷言降版必定有效或無效。相容設定在保持相依版本不變時成功，支持原始結果型別是本案例關鍵。
+本次已實測 DateView 單日期 getter、JPQL、Entity、原始 Native Object 與上述單元測試；未宣稱所有巢狀投影、集合投影或 DTO 組合均已覆蓋。
+
+## 專案目前狀態
+目前採用解法二：DateAwareJpaRepositoryFactoryBean 已註冊，Hibernate 相容設定為 false。兩種方案分開實測成功，沒有同時開啟。
+涉及檔案：src/main/java/example/App.java、DateAwareJpaRepositoryFactoryBean.java；src/test/java/example/DateProjectionFactoryTest.java、DateCompatibilityTest.java；src/test/resources/application.properties；README.md。
+選擇原則：要少改程式並延續舊 Native 型別，選解法一；要保留 Hibernate 7 原始 java.time 型別、集中支援介面投影 LocalDate getter，選解法二，並維護自訂擴充與回歸測試。
+
+參考：
+https://docs.hibernate.org/orm/7.0/migration-guide/
+https://github.com/spring-projects/spring-data-commons/blob/main/src/main/java/org/springframework/data/projection/ProxyProjectionFactory.java
+https://docs.spring.io/spring-data/jpa/reference/4.0/repositories/projections.html
