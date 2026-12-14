@@ -251,13 +251,17 @@ japi coverage report --jacoco-cli ./jacococli.jar --exec out/run-after/jacoco.ex
   --classes ./target/classes --sources ./src/main/java --output out/coverage-after
 ```
 
-## 8. Exit Code
+## 8. Web 工作台
+
+[JAPI Workbench](../../japi_workbench/README.md) 是 React + Next.js 的本機介面，可從檔案或 GitLab 匯入 `cases.jsonl`、設定 A/B 目標與認證 Headers、執行比對，以及匯出可重跑的設定和結果。
+
+## 9. Exit Code
 
 - `0`：成功，且沒有差異／測試失敗。
 - `2`：輸入、設定或工具執行錯誤。
 - `3`：A/B 發現差異，或測試的 HTTP Status 不符預期規格。
 - `4`：HTTP 執行錯誤／測例遭阻擋，或 Schemathesis 工具失敗。
 
-## 9. 已知限制與開發狀態
+## 10. 已知限制與開發狀態
 
 核心 CLI 功能已實作並有自動化測試；仍不包含：每 Endpoint/每 Case 隔離 JaCoCo、完整 Java symbol/type resolution、Spring 動態路由完整解析、資料庫 Fixture 生命周期管理，以及 Schema breaking-change（oasdiff）整合。這些屬於後續版本，不應視為已完成能力。JaCoCo 真實 JAR 啟動整合需使用者在本機 Spring Boot 專案進行驗收。

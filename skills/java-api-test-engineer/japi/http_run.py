@@ -4,6 +4,7 @@ import base64
 from copy import deepcopy
 from .cases import validate_case
 import hashlib
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
@@ -54,7 +55,7 @@ def redact_headers(headers):
     return {k:('[REDACTED]' if k.lower() in SENSITIVE else v) for k,v in headers.items()}
 
 
-def request_one(case, base_url, extra_headers=None, timeout=10, max_bytes=2_000_000):
+def request_one(case, base_url, extra_headers=None, timeout=10, max_bytes=2_000_000, *, response_headers=()):
     req=case.get('request',{})
     method=req.get('method','GET').upper()
     path=req.get('path','/')
@@ -77,12 +78,12 @@ def request_one(case, base_url, extra_headers=None, timeout=10, max_bytes=2_000_
         else:
             payload=json.dumps(req.get('body'),ensure_ascii=False,separators=(',',':')).encode('utf-8')
             headers.setdefault('content-type','application/json')
-    request=Request(url,data=payload,headers=headers,method=method)
     start=time.perf_counter()
     result={'case_id':case.get('case_id'),'endpoint_id':case.get('endpoint_id'),
         'request_method':method,'request_path':path,'quality_confidence':case.get('quality_confidence','unknown'),
         'quality_warnings':case.get('quality_warnings',[]),'expected_status':case.get('expected_status')}
     try:
+        request=Request(url,data=payload,headers=headers,method=method)
         try:
             response=OPENER.open(request,timeout=timeout)
         except HTTPError as e:
@@ -92,19 +93,24 @@ def request_one(case, base_url, extra_headers=None, timeout=10, max_bytes=2_000_
             truncated=len(body)>max_bytes
             if truncated:body=body[:max_bytes]
             status=response.status if hasattr(response,'status') else response.code
-            result.update(status=status,headers={'content-type':response.headers.get('Content-Type','')},
+            captured={'content-type':response.headers.get('Content-Type','')}
+            for name in response_headers:
+                values=response.headers.get_all(name)
+                if name.lower() not in SENSITIVE and values:
+                    captured[name.lower()]=', '.join(values)
+            result.update(status=status,headers=captured,
                 body_b64=base64.b64encode(body).decode('ascii'), body_sha256=hashlib.sha256(body).hexdigest(),
                 body_truncated=truncated,response_size_captured=len(body),
                 status_matches_spec=status in case['expected_status'] if case.get('expected_status') else None,
                 error='response_body_exceeds_limit' if truncated else None)
-    except (URLError, TimeoutError, ConnectionError, OSError) as e:
+    except (URLError, OSError, HTTPException, UnicodeError) as e:
         result.update(status=None,headers={},body_b64='',body_sha256=None,body_truncated=False,
                       response_size_captured=0,status_matches_spec=None,error=str(e)[:500])
     result['elapsed_ms']=round((time.perf_counter()-start)*1000,2)
     return result
 
 
-def execute(cases,base_url,allow_remote=False,allow_mutation=False,headers=None,timeout=10,max_bytes=2_000_000,allow_low=True):
+def execute(cases,base_url,allow_remote=False,allow_mutation=False,headers=None,timeout=10,max_bytes=2_000_000,allow_low=True,*,response_headers=()):
     base=normalize_url(base_url,allow_remote=allow_remote)
     if timeout<=0 or max_bytes<1024:raise JapiError('timeout must be >0 and max_bytes >=1024')
     results=[]
@@ -123,7 +129,7 @@ def execute(cases,base_url,allow_remote=False,allow_mutation=False,headers=None,
             results.append({'case_id':c.get('case_id'),'endpoint_id':c.get('endpoint_id'),
                 'status':None,'error':'blocked: requires --allow-mutation','quality_warnings':c.get('quality_warnings',[]),'quality_confidence':c.get('quality_confidence'),'body_b64':'','headers':{}})
             continue
-        results.append(request_one(c,base,headers,timeout,max_bytes))
+        results.append(request_one(c,base,headers,timeout,max_bytes,response_headers=response_headers))
     return results
 
 
