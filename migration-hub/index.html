@@ -1,0 +1,1599 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>移轉工作看板 · Migration Hub</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f4f6fa;
+      color: #18263d;
+      font:
+        14px Inter,
+        "Noto Sans TC",
+        "Microsoft JhengHei",
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    header {
+      background: #101e36;
+      color: white;
+    }
+    main,
+    nav {
+      width: 92%;
+      max-width: 1480px;
+      margin: auto;
+    }
+    nav,
+    .row,
+    button,
+    .tabs,
+    .legend,
+    .tools,
+    .stat > div,
+    .avatar,
+    .title,
+    .number,
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    nav {
+      height: 66px;
+      gap: 16px;
+    }
+    nav strong {
+      font-size: 19px;
+      letter-spacing: -0.5px;
+    }
+    nav small {
+      color: #c2cee2;
+      font-size: 14px;
+      border-left: 1px solid #42516a;
+      padding: 3px 0 3px 21px;
+      margin-left: 5px;
+    }
+    .grow {
+      flex: 1;
+    }
+    button,
+    select,
+    input,
+    textarea {
+      font: inherit;
+      color: inherit;
+      background: white;
+      border: 1px solid #d9e0eb;
+      border-radius: 8px;
+      padding: 0 13px;
+      height: 38px;
+      outline-color: #2463ec;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button {
+      font-weight: 500;
+      justify-content: center;
+      white-space: nowrap;
+      gap: 7px;
+    }
+    button:hover,
+    tbody tr:hover,
+    .link:hover {
+      background: #f0f6ff;
+      color: #1657c9;
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    nav button,
+    nav a {
+      background: none;
+      border: none;
+      color: #e2e9f5;
+      font-size: 13px;
+      padding: 5px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      text-decoration: none;
+    }
+    nav button:hover,
+    nav a:hover {
+      background: #263651;
+      color: white;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .chip {
+      background: #263955;
+      color: #dce7f8;
+      font-size: 12px;
+      padding: 4px 9px;
+      border-radius: 5px;
+    }
+    .main {
+      background: #245fe5;
+      color: white;
+      border: 1px solid #245fe5;
+      box-shadow: 0 2px 4px #1b52cd22;
+    }
+    .main:hover {
+      background: #154acc;
+      color: white;
+    }
+    h1 {
+      font-size: 28px;
+      margin: 0;
+      letter-spacing: 0.4px;
+    }
+    .title {
+      margin: 30px 0 22px;
+      gap: 14px;
+    }
+    .sub {
+      font-size: 13px;
+      color: #687993;
+    }
+    .live {
+      height: 7px;
+      width: 7px;
+      border-radius: 100%;
+      background: #16b68c;
+      display: inline-block;
+      margin: 0 7px 1px 0;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+    }
+    .stat,
+    .panel,
+    dialog {
+      background: #fff;
+      border: 1px solid #dfe5ef;
+      box-shadow: 0 2px 4px #20345605;
+      border-radius: 13px;
+    }
+    .stat {
+      padding: 19px 21px 20px;
+      position: relative;
+    }
+    .stat .caption {
+      font-weight: 600;
+      color: #45546b;
+      font-size: 15px;
+    }
+    .ico {
+      display: grid;
+      place-items: center;
+      width: 37px;
+      height: 37px;
+      background: var(--p);
+      color: var(--c);
+      border-radius: 10px;
+      position: absolute;
+      top: 17px;
+      right: 20px;
+    }
+    .stat .number {
+      align-items: baseline;
+      margin: 12px 0 14px;
+      gap: 7px;
+      color: #8290a6;
+      font-size: 16px;
+    }
+    .number strong {
+      font-size: 30px;
+      color: #13233c;
+      line-height: 1.2;
+      letter-spacing: -1px;
+    }
+    .number b {
+      color: var(--c);
+      font-size: 14px;
+    }
+    .bar {
+      display: block;
+      height: 6px;
+      background: #edf1f6;
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    .bar i {
+      display: block;
+      height: 100%;
+      background: var(--c);
+      border-radius: 5px;
+    }
+    .panel {
+      margin: 22px 0;
+      overflow: hidden;
+    }
+    .tabs {
+      height: 61px;
+      gap: 28px;
+      border-bottom: 1px solid #e4e9f1;
+      padding: 0 23px;
+    }
+    .tabs button {
+      height: 100%;
+      border: none;
+      border-radius: 0;
+      padding: 0 2px;
+      color: #596983;
+      font-weight: 600;
+      font-size: 15px;
+      border-bottom: 3px solid transparent;
+      padding-top: 3px;
+    }
+    .tabs .active {
+      color: #175ee2;
+      border-color: #2563eb;
+    }
+    .count {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 12px;
+      background: #eef2f6;
+    }
+    .active .count {
+      background: #eaf1ff;
+    }
+    .legend {
+      font-size: 13px;
+      color: #627088;
+      gap: 8px;
+    }
+    .legend .dot {
+      margin-left: 11px;
+      transform: scale(0.85);
+    }
+    .tools {
+      padding: 16px 22px;
+      gap: 12px;
+    }
+    .tools > * {
+      font-size: 13px;
+    }
+    .search {
+      position: relative;
+    }
+    .search svg {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      color: #8794a7;
+    }
+    .search input {
+      width: 296px;
+      padding-left: 39px;
+    }
+    .tools select {
+      min-width: 124px;
+    }
+    .dot {
+      width: 17px;
+      height: 17px;
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      border-radius: 100%;
+      vertical-align: middle;
+    }
+    .PENDING {
+      border: 2px solid #c0cbda;
+      width: 16px;
+      height: 16px;
+    }
+    .IN_PROGRESS {
+      background: #3277f5;
+      width: 14px;
+      height: 14px;
+      box-shadow: 0 0 0 4px #e6efff;
+    }
+    .COMPLETED {
+      background: #10ac7d;
+      color: white;
+    }
+    .scroll {
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      white-space: nowrap;
+    }
+    td,
+    th {
+      height: 53px;
+      padding: 0 13px;
+      border-top: 1px solid #e8edf4;
+    }
+    th {
+      height: 43px;
+      font-weight: 600;
+      color: #53647e;
+      background: #f7f9fc;
+      font-size: 13px;
+    }
+    td:first-child,
+    th:first-child {
+      padding-left: 24px;
+    }
+    td:last-child {
+      color: #91a0b4;
+      padding-right: 20px;
+    }
+    tbody tr {
+      cursor: pointer;
+    }
+    td:first-child,
+    .link {
+      font-weight: 600;
+      color: #225ed0;
+    }
+    .center {
+      text-align: center;
+    }
+    .level {
+      display: inline-block;
+      min-width: 35px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    .L1 {
+      background: #e6f7f1;
+      color: #08795f;
+    }
+    .L2 {
+      background: #fff3da;
+      color: #a86105;
+    }
+    .L3 {
+      background: #ffebef;
+      color: #c63751;
+    }
+    .muted,
+    .dash {
+      color: #91a0b3;
+    }
+    .bad {
+      color: #d7364c;
+    }
+    .avatar {
+      gap: 8px;
+      font-size: 13px;
+    }
+    .face {
+      display: inline-grid;
+      place-items: center;
+      border-radius: 50%;
+      height: 26px;
+      width: 26px;
+      background: var(--p);
+      color: var(--c);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .score {
+      display: inline-flex;
+      gap: 9px;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .score .bar {
+      width: 48px;
+    }
+    .time {
+      font-size: 13px;
+      color: #65758e;
+    }
+    .foot {
+      padding: 13px 22px;
+      border-top: 1px solid #e8edf4;
+      font-size: 13px;
+      color: #627088;
+    }
+    .foot button {
+      height: 30px;
+      min-width: 31px;
+      padding: 0 7px;
+    }
+    .foot .active {
+      background: #edf4ff;
+      border-color: #a4bff8;
+      color: #195dd9;
+    }
+    svg {
+      flex-shrink: 0;
+    }
+    .blank {
+      text-align: center;
+      height: 150px;
+      color: #687993 !important;
+    }
+    .sort {
+      cursor: pointer;
+    }
+    .sort svg {
+      vertical-align: middle;
+      margin-left: 4px;
+    }
+    dialog {
+      width: min(560px, 96vw);
+      padding: 25px;
+      color: inherit;
+      max-height: 94vh;
+      overflow: auto;
+    }
+    dialog::backdrop {
+      background: #0b1b3566;
+    }
+    dialog.drawer {
+      margin: 0 0 0 auto;
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0;
+      border: 0;
+      padding: 26px;
+    }
+    h2,
+    h3 {
+      margin: 0;
+    }
+    h2 {
+      font-size: 21px;
+    }
+    h3 {
+      font-size: 15px;
+      margin: 25px 0 12px;
+    }
+    .close {
+      border: none;
+      width: 34px;
+      padding: 0;
+    }
+    dialog .row {
+      margin-bottom: 13px;
+    }
+    dialog p {
+      line-height: 1.7;
+      color: #4e6079;
+    }
+    dialog label {
+      display: block;
+      margin: 14px 0 6px;
+    }
+    dialog input,
+    dialog select,
+    textarea {
+      width: 100%;
+    }
+    input[type="checkbox"] {
+      width: auto;
+      height: auto;
+    }
+    textarea {
+      padding: 10px;
+      height: 112px;
+    }
+    pre,
+    code {
+      background: #f3f6fb;
+      border-radius: 6px;
+      padding: 10px;
+      display: block;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-size: 13px;
+    }
+    dialog .entry {
+      border-bottom: 1px solid #e6eaf1;
+      padding: 12px 0;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      overflow-wrap: anywhere;
+    }
+    .entry button {
+      font-size: 13px;
+      height: 32px;
+    }
+    .actions {
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+    .link {
+      cursor: pointer;
+    }
+    .error {
+      color: #bd293d;
+    }
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #182942;
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 9px;
+      z-index: 5;
+    }
+    @media (max-width: 950px) {
+      .cards {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+      }
+      .tools,
+      .title {
+        flex-wrap: wrap;
+      }
+      .legend,
+      nav small,
+      .wide {
+        display: none;
+      }
+      .tabs {
+        gap: 14px;
+      }
+      .stat {
+        padding: 14px;
+      }
+      .stat .ico {
+        position: static;
+        width: 28px;
+        height: 28px;
+      }
+      .stat .number {
+        font-size: 13px;
+      }
+      .number strong {
+        font-size: 23px;
+      }
+      .stat .caption {
+        font-size: 13px;
+      }
+      .title {
+        margin: 20px 0 15px;
+      }
+      nav {
+        gap: 8px;
+      }
+      nav strong {
+        font-size: 16px;
+      }
+      .tools {
+        padding: 12px;
+      }
+      .tools select {
+        min-width: 0;
+        max-width: 45%;
+      }
+      .tabs {
+        padding: 0 13px;
+      }
+      .tabs button {
+        font-size: 13px;
+      }
+      .search,
+      .search input {
+        width: 100%;
+      }
+      .title h1 {
+        font-size: 22px;
+      }
+      .foot {
+        padding: 12px;
+        gap: 5px;
+      }
+      .title .sub {
+        order: 5;
+        width: 100%;
+      }
+      .brand {
+        gap: 6px;
+      }
+      .tabs svg {
+        display: none;
+      }
+      nav .chip {
+        display: none;
+      }
+    }
+    @media (max-width: 600px) {
+      nav {
+        height: 56px;
+        gap: 5px;
+      }
+      nav strong {
+        font-size: 15px;
+        white-space: nowrap;
+      }
+      .brand svg {
+        width: 28px;
+      }
+      #docs {
+        font-size: 0;
+        gap: 0;
+      }
+      #docs svg {
+        width: 19px;
+      }
+      #mcp {
+        font-size: 12px;
+      }
+      .title {
+        gap: 8px;
+      }
+      .title h1 {
+        font-size: 20px;
+      }
+      #refresh {
+        font-size: 0;
+        gap: 0;
+        width: 35px;
+      }
+      #add {
+        font-size: 13px;
+        padding: 0 9px;
+      }
+      .title button {
+        height: 35px;
+      }
+      .stat .number {
+        gap: 4px;
+      }
+      .number b {
+        font-size: 12px;
+      }
+      .stat {
+        padding: 12px 10px;
+      }
+      .stat .caption {
+        gap: 6px;
+      }
+      td:first-child,
+      th:first-child {
+        position: sticky;
+        left: 0;
+        background: white;
+        z-index: 1;
+        border-right: 1px solid #e8edf4;
+        padding: 0 12px;
+      }
+      th:first-child {
+        background: #f7f9fc;
+      }
+      .entry {
+        flex-wrap: wrap;
+      }
+      .tools {
+        gap: 8px;
+      }
+    }
+    .branch {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font:
+        13px ui-monospace,
+        Consolas,
+        monospace;
+      color: #435976;
+      user-select: all;
+    }
+  </style>
+  <header>
+    <nav>
+      <div class="brand">
+        <svg width="34" height="34" viewBox="0 0 36 36">
+          <rect width="36" height="36" rx="9" fill="#2968f4" />
+          <path d="M7 11h10l7 7-7 7H7l7-7Z" fill="#fff" />
+          <path
+            d="m22 11 7 7-7 7"
+            fill="none"
+            stroke="#97ceff"
+            stroke-width="3"
+          /></svg
+        ><strong>Migration Hub</strong>
+      </div>
+      <small>VB.NET　→　React</small><span class="grow"></span
+      ><span id="demo" class="chip" hidden>示範資料</span
+      ><a href="/docs" target="_blank" aria-label="API 文件" id="docs"></a
+      ><button id="mcp"></button
+      ><button id="profile" aria-label="工作站設定"></button>
+    </nav>
+  </header>
+  <main>
+    <div class="title">
+      <h1>移轉工作看板</h1>
+      <span class="sub" id="sync">連線中</span><span class="grow"></span
+      ><button aria-label="重新整理" id="refresh"></button
+      ><button id="add" class="main"></button>
+    </div>
+    <div class="cards" id="cards"></div>
+    <section class="panel">
+      <div class="tabs">
+        <button id="formTab"></button><button id="apiTab"></button
+        ><span class="grow"></span>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="tools">
+        <div class="search" id="search">
+          <input id="q" type="search" aria-label="搜尋" />
+        </div>
+        <select id="filter" aria-label="篩選"></select
+        ><select id="person" aria-label="執行人"></select
+        ><label hidden id="priority"
+          ><input type="checkbox" id="unlocks" /> 優先顯示可解鎖較多 Form 的
+          API</label
+        ><span class="grow"></span><span class="sub" id="total"></span>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead id="head"></thead>
+          <tbody id="body"></tbody>
+        </table>
+      </div>
+      <div id="pages" class="row foot"></div>
+    </section>
+  </main>
+  <dialog id="pop"></dialog>
+  <div id="toast" hidden></div>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      esc = (x) =>
+        String(x ?? "").replace(
+          /[&<>"']/g,
+          (c) => "&#" + c.charCodeAt(0) + ";",
+        );
+    const paths = {
+      branch:
+        "M6 3v12 M6 21a3 3 0 1 0 0-6 3 3 0 1 0 0 6 M18 9a3 3 0 1 0 0-6 3 3 0 1 0 0 6 M18 9q0 7-9 9",
+      file: "M5 3h10l4 4v14H5z M14 3v6h5 M9 13h6 M9 17h5",
+      api: "M4 4h6v6H4z M14 14h6v6h-6z M14 4h6v6h-6z M4 14h6v6H4z",
+      code: "m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16",
+      test: "M9 4H5v17h14V4h-4 M9 2h6v5H9z M8.5 14l2.5 2.5 5-5",
+      plug: "M14 7l5-5m-1 9 4-4M7 8l9 9m-8-8-3 3a5 5 0 0 0 7 7l3-3M3 21l3-3",
+      refresh: "M20 11a8 8 0 1 0-2 7 M20 4v7h-7",
+      plus: "M12 5v14M5 12h14",
+      search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0zm-2 5 6 6",
+      check: "m5 12 5 5 9-10",
+      right: "m9 6 6 6-6 6",
+      left: "m15 6-6 6 6 6",
+      close: "M6 6l12 12M18 6 6 18",
+      up: "M12 20V4m-6 6 6-6 6 6",
+      down: "M12 4v16m-6-6 6 6 6-6",
+      book: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
+    };
+    function icon(k, n = 17) {
+      return (
+        '<svg aria-hidden="true" viewBox="0 0 24 24" width="' +
+        n +
+        '" height="' +
+        n +
+        '" fill="none" stroke="currentColor" stroke-width="' +
+        (k === "check" ? 3.3 : 1.9) +
+        '" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+        paths[k] +
+        '"/></svg>'
+      );
+    }
+    const P = "PENDING",
+      W = "IN_PROGRESS",
+      D = "COMPLETED",
+      states = {
+        PENDING: "未開始",
+        IN_PROGRESS: "執行中",
+        COMPLETED: "已完成",
+      },
+      kinds = { A: "VB 分析", API: "API 開發", B: "React 開發", C: "比對測試" };
+    const colors = [
+      ["#2764eb", "#e9f0ff"],
+      ["#7755da", "#f0ebff"],
+      ["#078ca8", "#e1f7fa"],
+      ["#0b9e77", "#e1f8ef"],
+      ["#cc6c12", "#fff0df"],
+    ];
+    const paint = (i) => "--c:" + colors[i][0] + ";--p:" + colors[i][1];
+    const dot = (s) =>
+      '<span class="dot ' +
+      s +
+      '" title="' +
+      states[s] +
+      '" role="img" aria-label="' +
+      states[s] +
+      '">' +
+      (s === D ? icon("check", 13) : "") +
+      "</span>";
+    const bar = (n) =>
+      '<span class="bar"><i style="width:' + n + '%"></i></span>';
+    const dash = '<span class="dash">—</span>',
+      face = (a) =>
+        '<span class="face" style="' +
+        paint(a.charCodeAt(0) % 5) +
+        '">' +
+        esc(a[0].toUpperCase()) +
+        "</span>";
+    const time = (t) =>
+      t
+        ? new Date(t)
+            .toLocaleString("sv-SE", { timeZone: "Asia/Taipei" })
+            .slice(5, 16)
+            .replace("-", "/")
+        : "—";
+    let data,
+      api = false,
+      page = 1,
+      sort = 0,
+      dir = 1,
+      actor = localStorage.actor || "Local",
+      timer;
+    const pop = $("pop"),
+      size = 10;
+    function say(t) {
+      if (pop.open) {
+        $("err").textContent = t;
+        return;
+      }
+      $("toast").textContent = t;
+      $("toast").hidden = false;
+      clearTimeout(timer);
+      timer = setTimeout(() => ($("toast").hidden = true), 3800);
+    }
+    async function req(path, body) {
+      const r = await fetch(path, {
+        method: body ? "POST" : "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + (sessionStorage.key || ""),
+        },
+        body: body ? JSON.stringify({ actor, ...body }) : undefined,
+      });
+      if (r.status === 204)
+        throw Error("目前無符合條件的工項，請檢查工作站設定或重新整理");
+      const j = await r.json();
+      if (!r.ok) {
+        if (r.status === 401) profile();
+        throw Error(
+          typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail),
+        );
+      }
+      return j;
+    }
+    function options(a) {
+      return a
+        .map(
+          ([k, v]) => '<option value="' + esc(k) + '">' + esc(v) + "</option>",
+        )
+        .join("");
+    }
+    function tab(next) {
+      api = next;
+      $("priority").hidden = !api;
+      $("unlocks").checked = false;
+      page = 1;
+      sort = 0;
+      dir = 1;
+      $("q").value = "";
+      $("q").placeholder = api
+        ? "搜尋 API ID、Namespace 或 Method"
+        : "搜尋 Form 編號、名稱或分支";
+      $("filter").innerHTML = options(
+        api
+          ? [["", "全部狀態"], ...Object.entries(states)]
+          : [["", "全部難度"], ...["L1", "L2", "L3"].map((x) => [x, x])],
+      );
+      $("person").value = "";
+      render();
+    }
+    function metrics() {
+      $("cards").innerHTML = Object.keys(kinds)
+        .map((k, i) => {
+          const rows = k === "API" ? data.apis : data.forms.map((f) => f[k]),
+            n = rows.filter((t) => t.status === D).length,
+            p = rows.length ? Math.round((100 * n) / rows.length) : 0;
+          return (
+            '<div class="stat" style="' +
+            paint(i) +
+            '"><div class="caption"><span class="ico">' +
+            icon(["file", "api", "code", "test"][i], 21) +
+            "</span>" +
+            kinds[k] +
+            '完成</div><div class="number"><strong>' +
+            n +
+            "</strong> / " +
+            rows.length +
+            '<span class="grow"></span><b>' +
+            p +
+            "%</b></div>" +
+            bar(p) +
+            "</div>"
+          );
+        })
+        .join("");
+    }
+    function apiCount(a) {
+      return !a
+        ? dash
+        : a.done +
+            "/" +
+            a.total +
+            (a.done === a.total
+              ? ""
+              : ' <span class="muted">(<b class="' +
+                (a.pending ? "bad" : "") +
+                '">' +
+                a.pending +
+                "</b>)</span>");
+    }
+    function score(n) {
+      return n == null
+        ? dash
+        : '<span class="score" style="' +
+            paint(n >= 95 ? 3 : 4) +
+            '">' +
+            bar(n) +
+            n +
+            "%</span>";
+    }
+    function render() {
+      if (!data) return;
+      metrics();
+      $("profile").innerHTML =
+        face(actor) + '<span class="wide">' + esc(actor) + "</span>";
+      $("formTab").innerHTML =
+        icon("file") +
+        'Form 工作項目 <span class="count">' +
+        data.forms.length +
+        "</span>";
+      $("apiTab").innerHTML =
+        icon("api") +
+        'API 工作項目 <span class="count">' +
+        data.apis.length +
+        "</span>";
+      $("formTab").className = api ? "" : "active";
+      $("apiTab").className = api ? "active" : "";
+      let list = api ? data.apis : data.forms,
+        who = $("person").value;
+      const workers = [
+        ...new Set(list.map((x) => x.assignee).filter(Boolean)),
+      ].sort();
+      $("person").innerHTML = options([
+        ["", "全部執行人"],
+        ["-", "無執行人"],
+        ...workers.map((x) => [x, x]),
+      ]);
+      $("person").value = workers.includes(who) || who === "-" ? who : "";
+      const q = $("q").value.trim().toLowerCase(),
+        fl = $("filter").value;
+      list = list.filter(
+        (f) =>
+          [f.id, f.name, f.branch, f.source?.namespace, f.source?.method]
+            .join(" ")
+            .toLowerCase()
+            .includes(q) &&
+          (!fl || (api ? f.status : f.level) === fl) &&
+          (!$("person").value || (f.assignee || "-") === $("person").value),
+      );
+      const names = api
+        ? [
+            "API ID",
+            "Namespace",
+            "Method",
+            "相依 Form 數",
+            "狀態",
+            "當前執行人",
+            "最後回報時間",
+            "",
+          ]
+        : [
+            "Form",
+            "名稱",
+            "Branch",
+            "難度",
+            "VB 分析",
+            "API",
+            "React",
+            "測試",
+            "信心度",
+            "當前執行人",
+            "最後回報時間",
+            "",
+          ];
+      const center = (i) => (i >= 3 && i < names.length - 3 ? "center" : "");
+      $("head").innerHTML =
+        "<tr>" +
+        names
+          .map(
+            (n, i) =>
+              '<th class="sort ' +
+              center(i) +
+              '" data-i="' +
+              i +
+              '">' +
+              n +
+              (sort === i ? icon(dir === 1 ? "up" : "down", 14) : "") +
+              "</th>",
+          )
+          .join("") +
+        "</tr>";
+      const val = (f) =>
+        [
+          ...(api
+            ? [
+                f.id,
+                f.source.namespace,
+                f.source.method,
+                f.forms.length,
+                f.status,
+              ]
+            : [
+                f.id,
+                f.name,
+                f.branch || "",
+                f.level,
+                f.A.status,
+                f.api?.done ?? -1,
+                f.B.status,
+                f.C.status,
+                f.confidence ?? -1,
+              ]),
+          f.assignee || "",
+          f.lastProcessedAt || "",
+        ][sort];
+      list.sort(
+        (a, b) =>
+          dir *
+          String(val(a)).localeCompare(String(val(b)), "zh-TW", {
+            numeric: true,
+          }),
+      );
+      if (api && $("unlocks").checked)
+        list.sort((a, b) => b.unlocks - a.unlocks);
+      let max = Math.max(1, Math.ceil(list.length / size));
+      page = Math.min(page, max);
+      $("total").textContent = "共 " + list.length + " 筆";
+      $("body").innerHTML =
+        list
+          .slice((page - 1) * size, page * size)
+          .map((f) => {
+            let row = api
+              ? [
+                  f.id,
+                  esc(f.source.namespace),
+                  esc(f.source.method),
+                  f.forms.length,
+                  dot(f.status),
+                ]
+              : [
+                  f.id,
+                  esc(f.name),
+                  f.branch
+                    ? '<span class="branch">' +
+                      icon("branch", 15) +
+                      esc(f.branch) +
+                      "</span>"
+                    : dash,
+                  '<span class="level ' + f.level + '">' + f.level + "</span>",
+                  dot(f.A.status),
+                  apiCount(f.api),
+                  dot(f.B.status),
+                  dot(f.C.status),
+                  score(f.confidence),
+                ];
+            row.push(
+              f.assignee
+                ? '<div class="avatar">' +
+                    face(f.assignee) +
+                    esc(f.assignee) +
+                    "</div>"
+                : dash,
+              '<span class="time">' + time(f.lastProcessedAt) + "</span>",
+              icon("right", 16),
+            );
+            return (
+              '<tr tabindex="0" data-id="' +
+              f.id +
+              '">' +
+              row
+                .map((v, i) => '<td class="' + center(i) + '">' + v + "</td>")
+                .join("") +
+              "</tr>"
+            );
+          })
+          .join("") ||
+        '<tr><td class="blank" colspan="' +
+          names.length +
+          '">沒有符合條件的工項</td></tr>';
+      $("pages").innerHTML =
+        "顯示 " +
+        (list.length ? (page - 1) * size + 1 : 0) +
+        " – " +
+        Math.min(page * size, list.length) +
+        ' 筆<span class="grow"></span>' +
+        [
+          page - 1,
+          ...Array.from({ length: max }, (_, i) => i + 1).filter(
+            (i) => Math.abs(i - page) <= 2,
+          ),
+          page + 1,
+        ]
+          .map(
+            (v, i, a) =>
+              '<button data-page="' +
+              v +
+              '" ' +
+              (v < 1 || v > max ? "disabled" : "") +
+              ' class="' +
+              (page === v ? "active" : "") +
+              '">' +
+              (!i
+                ? icon("left", 14)
+                : i === a.length - 1
+                  ? icon("right", 14)
+                  : v) +
+              "</button>",
+          )
+          .join("");
+    }
+    async function load() {
+      try {
+        data = await req("/board");
+        if (data.user) actor = data.user;
+        $("demo").hidden = !data.demo;
+        render();
+        $("sync").innerHTML =
+          '<i class="live"></i>更新於 ' +
+          new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Taipei" });
+      } catch (e) {
+        $("sync").textContent = "連線中斷";
+        say(e.message);
+      }
+    }
+    function modal(title, html, drawer = false) {
+      pop.className = drawer ? "drawer" : "";
+      pop.innerHTML =
+        '<div class="row"><h2>' +
+        esc(title) +
+        '</h2><span class="grow"></span><button class="close" aria-label="關閉" onclick="pop.close()">' +
+        icon("close", 22) +
+        "</button></div>" +
+        html +
+        '<p class="error" id="err"></p>';
+      if (!pop.open) pop.showModal();
+      pop.scrollTop = 0;
+    }
+    function edit(title, fields, save, label = "儲存") {
+      modal(
+        title,
+        '<form id="edit">' +
+          fields +
+          '<div class="actions"><button class="main">' +
+          label +
+          "</button></div></form>",
+      );
+      $("edit").onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = e.submitter;
+        btn.disabled = true;
+        try {
+          await save(Object.fromEntries(new FormData(e.target)));
+          pop.close();
+          await load();
+          say("已更新");
+        } catch (e) {
+          say(e.message);
+        } finally {
+          btn.disabled = false;
+        }
+      };
+    }
+    function field(
+      name,
+      title,
+      placeholder = "",
+      type = "text",
+      required = true,
+      value = "",
+    ) {
+      return (
+        '<label for="' +
+        name +
+        '">' +
+        title +
+        '</label><input name="' +
+        name +
+        '" id="' +
+        name +
+        '" type="' +
+        type +
+        '" placeholder="' +
+        esc(placeholder) +
+        '" value="' +
+        esc(value) +
+        '" ' +
+        (required ? "required" : "") +
+        ">"
+      );
+    }
+    function profile() {
+      edit(
+        "工作站設定",
+        field("who", "執行人", "", "text", true, actor) +
+          field(
+            "key",
+            "存取金鑰",
+            "本機未啟用驗證時可留空",
+            "password",
+            false,
+            sessionStorage.key || "",
+          ) +
+          "<h3>可領取的工項</h3>" +
+          Object.keys(kinds)
+            .map(
+              (k) =>
+                '<label><input type="checkbox" name="' +
+                k +
+                '" ' +
+                (cap().includes(k) ? "checked" : "") +
+                "> " +
+                kinds[k] +
+                "</label>",
+            )
+            .join("") +
+          "<p>勾選比對測試表示這台工作站具備 VB 執行環境及瀏覽器測試工具。</p>",
+        (v) => {
+          localStorage.actor = actor = v.who.trim();
+          sessionStorage.key = v.key;
+          localStorage.caps = JSON.stringify(
+            Object.keys(kinds).filter((k) => v[k]),
+          );
+        },
+      );
+    }
+    function cap() {
+      return JSON.parse(localStorage.caps || '["A","API","B"]');
+    }
+    function addForm() {
+      edit(
+        "新增表單",
+        field("id", "Form 編號", "F025") +
+          field("name", "表單名稱", "例如：庫存查詢") +
+          '<label>難度</label><select name="level"><option>L1</option><option>L2</option><option>L3</option></select>' +
+          field("reason", "分級說明", "", "text", false),
+        (v) => req("/forms", { forms: [{ ...v, id: v.id.toUpperCase() }] }),
+        "新增表單",
+      );
+    }
+    let current, mode;
+    function action(t) {
+      const b = (op, n) =>
+        '<button data-op="' +
+        op +
+        '" data-task="' +
+        t.id +
+        '">' +
+        n +
+        "</button>";
+      if (t.eligible)
+        return cap().includes(t.kind)
+          ? b("claim", "領取")
+          : "<small>本機不領取</small>";
+      if (t.status !== W) return "";
+      return (
+        (t.assignee === actor
+          ? b("note", "回報") +
+            (t.kind === "A" ? b("register", "登記 API") : "") +
+            b("done", "交件")
+          : "") + b("transfer", "轉派 / 退回")
+      );
+    }
+    async function detail(id, isApi) {
+      try {
+        const f = await req(
+          isApi ? "/api-tasks/" + id + "/forms" : "/forms/" + id,
+        );
+        current = f;
+        mode = isApi;
+        let html = isApi
+          ? "<p>" +
+            esc(f.source.namespace) +
+            "</p><code>" +
+            esc(f.source.filePath) +
+            "<br>" +
+            esc(f.source.method) +
+            "</code>"
+          : "<p>" +
+            esc(f.branch || "尚未開工，未分配分支") +
+            "　·　" +
+            f.level +
+            "　·　分析版本 " +
+            f.revision +
+            "</p>" +
+            esc(f.reason);
+        html +=
+          "<h3>工作進度</h3>" +
+          (isApi ? [f] : [f.A, f.B, f.C])
+            .map(
+              (t) =>
+                '<div class="entry">' +
+                dot(t.status) +
+                kinds[t.kind] +
+                '<span class="sub">' +
+                esc(t.assignee || states[t.status]) +
+                '</span><span class="grow"></span>' +
+                action(t) +
+                "</div>",
+            )
+            .join("");
+        if (!isApi && f.A.status === D && f.dependencies.length > f.api.done)
+          html +=
+            "<p>尚有 " +
+            (f.api.total - f.api.done) +
+            " 項 API 未完成，完成後即可領取 React 開發。</p>";
+        const ids = isApi ? f.forms : f.dependencies;
+        html +=
+          "<h3>" +
+          (isApi ? "相依 Form" : "相依 API") +
+          " · " +
+          ids.length +
+          "</h3>" +
+          ids
+            .map((k) => {
+              const item = (isApi ? data.forms : data.apis).find(
+                (x) => x.id === k,
+              );
+              return (
+                '<div class="entry link" data-related="' +
+                k +
+                '">' +
+                (isApi ? "" : dot(item?.status || P)) +
+                k +
+                "　" +
+                esc(item?.name || item?.source?.method) +
+                '<span class="grow"></span>' +
+                icon("right") +
+                "</div>"
+              );
+            })
+            .join("");
+        if (f.confidence != null) {
+          const all = f.history.find(
+            (x) => x.task === f.C.id && x.action === "complete",
+          ).payload.cases;
+          html +=
+            "<h3>測試信心度　" +
+            score(f.confidence) +
+            "</h3><p>共 " +
+            all.length +
+            " 項計畫案例</p>" +
+            all
+              .filter((x) => x.result !== "PASS" || x.emptyUnexpected)
+              .map(
+                (x) =>
+                  '<p class="bad">' +
+                  (x.critical ? "關鍵情境 · " : "") +
+                  esc(x.name) +
+                  "　" +
+                  (x.emptyUnexpected ? "無法判定" : esc(x.result)) +
+                  "　" +
+                  esc(x.evidence) +
+                  "</p>",
+              )
+              .join("");
+        }
+        html +=
+          "<h3>處理紀錄</h3>" +
+          f.history
+            .map(
+              (x) =>
+                '<details><summary class="entry">' +
+                esc(x.task) +
+                " · " +
+                esc(x.actor) +
+                " · " +
+                {
+                  claim: "領取",
+                  register: "登記 API",
+                  complete: "交件",
+                  progress: "進度回報",
+                  reassign: "轉派或退回",
+                  reopen: "重新開啟",
+                  archive: "封存",
+                  invalidate: "失效",
+                }[x.action] +
+                '<span class="grow"></span><small>' +
+                time(x.at) +
+                "</small></summary><pre>" +
+                esc(JSON.stringify(x.payload, null, 2)) +
+                "</pre></details>",
+            )
+            .join("");
+        if (!isApi || f.status === D)
+          html +=
+            '<div class="actions"><button data-op="revise">' +
+            (isApi ? "重開 API" : "建立新版分析") +
+            "</button></div>";
+        modal(id + "　" + (isApi ? "API 明細" : f.name), html, true);
+      } catch (e) {
+        say(e.message);
+      }
+    }
+    pop.onclick = async (e) => {
+      if (e.target === pop && e.clientX < pop.getBoundingClientRect().left) {
+        pop.close();
+        return;
+      }
+      const el = e.target.closest("[data-related],[data-op]");
+      if (!el) return;
+      const { related, op, task } = el.dataset;
+      if (related) return detail(related, !mode);
+      const f = current,
+        t = mode ? f : [f.A, f.B, f.C].find((x) => x.id === task),
+        url = "/tasks/" + task + "/";
+      if (op === "claim") {
+        try {
+          await req("/tasks/claim", {
+            taskId: task,
+            kinds: cap(),
+            vbRuntime: cap().includes("C"),
+            browser: cap().includes("C"),
+          });
+          await load();
+          await detail(f.id, mode);
+        } catch (e) {
+          say(e.message);
+        }
+        return;
+      }
+      if (op === "note")
+        edit("回報進度", field("message", "進度或問題"), (v) =>
+          req(url + "progress", v),
+        );
+      if (op === "transfer")
+        edit(
+          "轉派或退回",
+          field("to", "新執行人", "留空即退回待領清單", "text", false) +
+            field("message", "原因"),
+          (v) => req(url + "reassign", { ...v, to: v.to || null }),
+        );
+      if (op === "register")
+        edit(
+          "登記 API",
+          field("filePath", "來源相對路徑", "Services/Customer.vb") +
+            field("namespace", "Namespace", "ERP.Sales", "text", false) +
+            field("method", "Method", "Customer.Get(Int32)"),
+          (v) =>
+            req("/forms/" + f.id + "/api-tasks", {
+              ...v,
+              analysisRevision: f.revision,
+            }),
+        );
+      if (op === "revise")
+        edit(
+          mode ? "重開 API" : "建立新版分析",
+          "<p>這將使相關開發與測試結果失效，舊紀錄會保留。</p>" +
+            field("message", "原因"),
+          (v) =>
+            req(
+              mode
+                ? "/api-tasks/" + f.id + "/reopen"
+                : "/forms/" + f.id + "/revise",
+              v,
+            ),
+          "確認改版",
+        );
+      if (op === "done")
+        edit(
+          "交件 · " + kinds[t.kind],
+          field("evidence", "交件說明、版本或證據路徑") +
+            (t.kind === "A"
+              ? '<label><input type="checkbox" required> 已確認所有相依 API 與必要操作</label><code>' +
+                esc(f.dependencies.join(", ") || "無相依 API") +
+                "</code>"
+              : t.kind === "C"
+                ? '<label>全部計畫案例（JSON）</label><textarea name="cases" required placeholder=\'[{"name":"查詢","result":"PASS"}]\'></textarea><p>結果可用 PASS、FAIL、UNTESTED、UNKNOWN</p>'
+                : ""),
+          (v) =>
+            req(url + "complete", {
+              evidence: v.evidence,
+              apiIds: t.kind === "A" ? f.dependencies : undefined,
+              cases: v.cases ? JSON.parse(v.cases) : undefined,
+              revision: t.revision,
+            }),
+          "確認交件",
+        );
+    };
+    $("legend").innerHTML = Object.entries(states)
+      .map(([k, v]) => dot(k) + v)
+      .join("");
+    $("search").insertAdjacentHTML("afterbegin", icon("search", 18));
+    $("docs").innerHTML = icon("book") + "API 文件";
+    $("mcp").innerHTML = icon("plug") + "MCP";
+    $("mcp").onclick = () =>
+      modal(
+        "MCP 連線",
+        "<p>在支援 Streamable HTTP 的 MCP 用戶端加入以下設定。</p><pre>" +
+          esc(
+            JSON.stringify(
+              {
+                mcpServers: {
+                  "migration-hub": {
+                    type: "http",
+                    url: location.origin + "/mcp",
+                    ...(data?.user
+                      ? { headers: { Authorization: "Bearer YOUR_TOKEN" } }
+                      : {}),
+                  },
+                },
+              },
+              null,
+              2,
+            ),
+          ) +
+          "</pre><p>請依工作站能力設定 claim 的 kinds。比對測試需要 vbRuntime 和 browser 都為 true。</p>",
+      );
+    $("refresh").innerHTML = icon("refresh") + "重新整理";
+    $("add").innerHTML = icon("plus", 19) + "新增表單";
+    $("refresh").onclick = load;
+    $("add").onclick = addForm;
+    $("profile").onclick = profile;
+    $("formTab").onclick = () => tab(false);
+    $("apiTab").onclick = () => tab(true);
+    $("body").onclick = (e) => {
+      let id = e.target.closest("tr")?.dataset.id;
+      if (id) detail(id, api);
+    };
+    $("body").onkeydown = (e) => {
+      if (e.key === "Enter") e.target.click();
+    };
+    $("head").onclick = (e) => {
+      let i = Number(e.target.closest("th")?.dataset.i);
+      if (i >= 0 && i < (api ? 7 : 11)) {
+        dir = sort === i ? -dir : 1;
+        sort = i;
+        page = 1;
+        render();
+      }
+    };
+    $("pages").onclick = (e) => {
+      let p = e.target.closest("button")?.dataset.page;
+      if (p) {
+        page = Number(p);
+        render();
+      }
+    };
+    for (let k of ["q", "filter", "person", "unlocks"])
+      $(k).oninput = () => {
+        page = 1;
+        render();
+      };
+    tab(false);
+    load();
+    setInterval(() => {
+      if (!document.hidden && !pop.open) load();
+    }, 30000);
+  </script>
+</html>
