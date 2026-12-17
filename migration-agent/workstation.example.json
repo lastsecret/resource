@@ -1,0 +1,23 @@
+{
+  "hub": "http://127.0.0.1:8000/mcp",
+  "actor": "",
+  "cli": "claude",
+  "repo": "",
+  "vbSource": "",
+  "apiRepo": "",
+  "base": "HEAD",
+  "apiBase": "HEAD",
+  "remote": "",
+  "worktrees": ".local/worktrees",
+  "kinds": ["A", "B"],
+  "vbRuntime": false,
+  "browser": false,
+  "jobs": 1,
+  "profiles": {
+    "PRECHECK": {},
+    "A": {},
+    "API": {},
+    "B": {},
+    "C": {}
+  }
+}
