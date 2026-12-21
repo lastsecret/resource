@@ -1,0 +1,5 @@
+{
+  "name": "read-meter",
+  "version": "0.1.0",
+  "description": "顯示 Read 工具的成功、錯誤與拒絕次數，提供 /read-meter 查詢和歸零。"
+}
