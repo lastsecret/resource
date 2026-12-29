@@ -1,0 +1,8 @@
+{
+  "engine": "opencode",
+  "model": "gateway/xxxx",
+  "agent": "pr-review",
+  "timeout": 1800,
+  "azureRepoUrl": "",
+  "apiVersion": "7.1"
+}

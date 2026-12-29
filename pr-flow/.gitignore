@@ -1,0 +1,4 @@
+output/
+snapshot-*/
+__pycache__/
+.env
